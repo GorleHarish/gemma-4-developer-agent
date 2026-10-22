@@ -1,0 +1,14 @@
+# Sampling & generation hyperparameters for Gemma 4
+temperature: 0.1
+top_p: 0.95
+top_k: 40
+max_tokens: 4096
+presence_penalty: 0.0
+frequency_penalty: 0.0
+
+# Critical stop sequences to halt model immediately when tool blocks close
+stop:
+  - "</tool_call>"
+  - "</FINAL_ANSWER>"
+  - "</execute>"
+  - "<|im_end|>"

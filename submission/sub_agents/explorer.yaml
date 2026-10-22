@@ -1,0 +1,11 @@
+name: "explorer"
+description: "Specialist agent responsible for codebase discovery, graph traversal, and culprit identification"
+prompt: "prompts/locate_bug.md"
+tools:
+  - "search_similar_code"
+  - "get_code_neighbors"
+  - "get_code_subgraph"
+  - "read_file"
+  - "run_command"
+limits:
+  max_turns: 10

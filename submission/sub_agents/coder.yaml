@@ -1,0 +1,10 @@
+name: "coder"
+description: "Specialist agent responsible for analyzing root causes, editing source code, and applying minimal surgical patches"
+prompt: "prompts/system.md"
+tools:
+  - "read_file"
+  - "edit_file"
+  - "write_file"
+  - "run_command"
+limits:
+  max_turns: 15

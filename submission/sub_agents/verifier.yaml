@@ -1,0 +1,10 @@
+name: "verifier"
+description: "Specialist agent responsible for running regression suites, checking git diffs, and concluding with submit_patch"
+prompt: "prompts/verify_patch.md"
+tools:
+  - "run_command"
+  - "get_status"
+  - "read_file"
+  - "submit_patch"
+limits:
+  max_turns: 8
