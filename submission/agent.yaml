@@ -7,7 +7,7 @@ description: "Autonomous SWE agent using Gemma 4 with AST graph traversal and su
 # - gemma-4-31b-it-qat-w4a16-ct (Primary recommended)
 # - gemma-4-12b-it-qat-w4a16-ct (Faster inference)
 # - gemma-4-e4b-it-qat-w4a16-ct / gemma-4-e2b-it-qat-w4a16-ct (Edge variants)
-model: "gemma-4-31b-it-qat-w4a16-ct"
+model: "gemma-4-e2b-it-qat-w4a16-ct"
 
 # Primary system prompt template
 system_prompt: "prompts/system.md"
