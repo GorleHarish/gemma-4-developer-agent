@@ -10,7 +10,7 @@ A complete empirical audit of all **30 Kaggle submissions** (`29` scored, `1` ex
 
 | Metric | Value | Notes |
 | :--- | :---: | :--- |
-| **Total Submissions** | `30` (`29` scored, `1` exception) | Oct 22 – Dec 01, 2026 |
+| **Total Submissions** | `30` in-competition (`29` scored, `1` exception) + `1` Late (`#31`) | Oct 22 – Dec 01, 2026 (+ Dec 10 Late Validation) |
 | **Best Public LB** | **`0.20`** (`#11`, `58047501`) | Shook down to `0.12` Private (`0.160` combined mean) |
 | **Best Private LB (Unselected)** | **`0.20`** (`#13`, `58112638`) | **`0.17` Public / `0.20` Private (`0.185` combined mean — #1 overall!)** |
 | **Official Final Private LB** | **`0.13`** (`#25`, `58634355`) | User selected `#11` (`0.12` Priv); Kaggle auto-selected `#25` (`0.18` Pub / `0.13` Priv) |
@@ -90,6 +90,14 @@ Because we judged submissions solely by single-run Public LB (`r = +0.214` with 
 
 *(Notice: `#19` and `#09` both dropped to `0.13` Public yet jumped `+0.04` to `0.17` Private — proving that **guarding against hung commands (`60s`)** and **eliminating mid-JSON edit truncation (`12288`)** paid off disproportionately on unseen Private repositories!)*
 
+### 3.6. Prospective Late Validation (`#31` Golden `#13+` -> `0.17` Public / `0.13` Private) — Regression to the Mean & Base Ceiling
+After the competition closed, we tested our synthesized **Golden `#13+` Blueprint** as Late Submission `#31` ([sub31_late_0.17pub_0.13priv_golden13plus.zip](../archive/sub31_late_0.17pub_0.13priv_golden13plus.zip)): exact `#13` (`T=0.1`, `8192/4096`, `28c/8m/40t`, `0` skills/LoRA) plus `timeout_seconds: 60` (`#09`), 1-strike `python3` inline edit fallback (`#19`), and removing `/tmp/repro.py` & `docs_src/`/`OpenAPI` mentions (`6,726 B`).
+- **Observed Score:** **`0.17` Public / `0.13` Private** (`0.150` mean, `0.13` floor, `0.147` H-Mean — tied Rank 4 dual-split; updating tuned `#08–#31` `n=24` to `0.1483` Pub / `0.1279` Priv, `r = +0.2125`, and `Clean 28c/8m/40t Core` `n=9` to `0.160` Pub / `0.147` Priv / `0.153` mean).
+- **Three Unfiltered Scientific Lessons:**
+  1. **`T=0.1` still beat `T=0.2` across paired runs:** Our `T=0.1` pair (`#13` `0.17/0.20` + `#31` `0.17/0.13`) averaged **`0.170` Pub / `0.165` Priv (`0.168` mean)** vs our `T=0.2` pair (`#11` `0.20/0.12` + `#17` `0.17/0.10`) at **`0.185` Pub / `0.110` Priv (`0.148` mean)** — a **`+0.055` Private lift** and rock-steady `0.17` Public on both runs.
+  2. **Single-run winners do not stack additively:** Combining `#13` (`0.20` Priv) + `#09` (`60s` -> `0.17` Priv) + `#19` (`python3` fallback -> `0.17` Priv) did not reach `0.22+`. Two mechanisms explain why: (a) `#13`'s `0.20` Private included favorable `+0.03–0.04` tail variance on ~60 hidden tasks, and (b) bundling `timeout_seconds: 60` + `python3` heredoc edits together introduced unisolated variance (e.g., `60s` can clip occasional slow test collection inside 2-vCPU Private containers).
+  3. **True Unadapted Base Ceiling (`~0.16–0.17`):** Across 30 scored submissions, prompt/sampling/budget tuning on unadapted `gemma-4-31b-it-qat-w4a16-ct` converges to **`~0.16–0.17` expected resolution rate** (variance tails `0.13–0.20`). Reliably exceeding `0.22+` on both splits requires **on-policy RLVR / rejection-sampled Gemma 4 fine-tuning** or genuine execution-verified multi-candidate (`Pass@K`) selection.
+
 ---
 
 ## 4. What Did NOT Work (And the Exact Forensic Root Causes)
@@ -158,6 +166,7 @@ Because we judged submissions solely by single-run Public LB (`r = +0.214` with 
 | 28 | `58963562` | 2026-11-27 | Succeeded | `0.13` | `0.13` | `0.130` | `+0.00` | ADK Skills (`swe-toolkit`) | `v12_lean3`: `4.4 KB` + `0.75 KB` `swe-toolkit`, `5120/3072`, `30c/40t/7m/180s` |
 | 29 | `59098116` | 2026-11-29 | Succeeded | `0.12` | `0.10` | `0.110` | `-0.02` | Off-Policy SFT LoRA | `v14_clean` + `SFT_V2` (`r=16, alpha=16`, `Nemotron`), `5m/120s/30c/40t`, `5120/3072` |
 | 30 | `59218406` | 2026-12-01 | Succeeded | `0.17` | `0.12` | `0.145` | `-0.05` | AgentTool | `Finalist C`: Hardened `0.20` (`8192/4096`, `8m/30c/40t`, `0` skills) + `fresh_debugger` `AgentTool` |
+| **31** | `late` | 2026-12-10 | Succeeded (Late) | `0.17` | `0.13` | `0.150` | `-0.04` | Clean `28c/8m/40t` Core | **Prospective `#13+` validation:** `#13` (`T=0.1`) + `60s` timeout + `python3` fallback + `/tmp/repro.py` & `docs_src`/`OpenAPI` scrub (`6,726 B`) |
 
 *(★ = Evaluated for final leaderboard score; 🏆 = Best Private LB & Best Combined Mean across all 30 runs.)*
 

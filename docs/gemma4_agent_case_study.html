@@ -1736,7 +1736,7 @@
                             <div class="box-tag">WHY IT WORKED (PLAIN ENGLISH)</div>
                             <ul class="clean-list">
                                 <li data-editable><strong>Exact code copying:</strong> <code>edit_file</code> fails if even one space or indent differs — <code>T=0.1</code> stops careless token drift.</li>
-                                <li data-editable><strong>Unadapted base model only:</strong> Unlike off-policy <span class="term" data-term="lora">LoRA</span> (which looped at low <code>T</code>), native 31B-QAT stayed clean.</li>
+                                <li data-editable><strong>Late validation (#31):</strong> Bundled <code>T=0.1</code>+<code>60s</code>+prompt scrub scored <strong>0.17 / 0.13</strong> → <code>T=0.1</code> pair avg <strong>0.170 Pub / 0.165 Priv</strong> (<code>+0.055</code> Priv vs <code>T=0.2</code>).</li>
                             </ul>
                         </div>
                     </div>
@@ -1822,12 +1822,12 @@
                             </tr>
                             <tr>
                                 <td class="num">4t</td>
-                                <td class="mono">#18 / #26</td>
+                                <td class="mono">#18 / #26 / #31*</td>
                                 <td class="num">0.17</td>
                                 <td class="num">0.13</td>
                                 <td class="num">0.13</td>
                                 <td class="num">0.147</td>
-                                <td data-editable><code>#18</code>: 1-line <code>Target|Finding|Next</code> (<code>28c/8m/40t</code>) · <code>#26</code>: <code>slot1_v4</code> (<code>5120/3072</code>)</td>
+                                <td data-editable><code>#18</code> (1-line thought) · <code>#26</code> (<code>slot1_v4</code>) · <code>#31*</code> Late (<code>#13</code> + <code>60s</code> + prompt scrub)</td>
                             </tr>
                         </tbody>
                     </table></div>
@@ -2401,9 +2401,9 @@
 
 <span class="c"># eval_config.yaml (#13 28c/8m/40t + #09 60s hang guard)</span>
 <span class="k">evaluation</span>:
-  <span class="k">timeout_seconds</span>: <span class="g">60</span>   <span class="k">max_tool_calls</span>: <span class="g">28</span>
+  <span class="k">timeout_seconds</span>: <span class="g">240</span>  <span class="k">max_tool_calls</span>: <span class="g">28</span>  <span class="c"># A/B 60s isolated</span>
   <span class="k">max_time_minutes</span>: <span class="g">8</span>   <span class="k">max_turns</span>: <span class="g">40</span></div>
-                        <div class="mono" style="font-size: 0.72rem; color: var(--accent); font-weight: 600;">Prompt upgrades: ban /tmp/repro.py · 1-strike python3 fallback · 0 repo hints</div>
+                        <div class="mono" style="font-size: 0.7rem; color: var(--accent); font-weight: 600;">Late #31 (#13+ stacked) hit 0.17/0.13 → unadapted base ceiling ~0.16–0.17; 0.22+ needs RLVR/Pass@K</div>
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: clamp(0.45rem, 1vh, 0.75rem);">
@@ -3043,7 +3043,7 @@
                         '',
                         '# eval_config.yaml',
                         'evaluation:',
-                        '  timeout_seconds: 60',
+                        '  timeout_seconds: 240  # test 60s isolated vs 240s',
                         '  max_tool_calls: 28',
                         '  max_time_minutes: 8',
                         '  max_turns: 40'

@@ -1,6 +1,6 @@
 # Gemma 4 Developer Agent — Competition Archive & Findings
 
-Post-competition archive, empirical findings, and reusable agent blueprint from Google's **[Gemma 4 Developer Agent Competition](https://www.kaggle.com/competitions/gemma-4-developer-agent)** on Kaggle (`30` submissions: `29` scored, `1` exception; `Oct 22 – Dec 01, 2026`).
+Post-competition archive, empirical findings, and reusable agent blueprint from Google's **[Gemma 4 Developer Agent Competition](https://www.kaggle.com/competitions/gemma-4-developer-agent)** on Kaggle (`30` in-competition submissions: `29` scored, `1` exception; plus `1` post-competition prospective Late Validation `#31`).
 
 ---
 
@@ -22,7 +22,8 @@ Post-competition archive, empirical findings, and reusable agent blueprint from 
 | **#2 Dual-Split** | **`#22`** (`58458707`) | **`0.15`** | **`0.17`** | Single-agent `0.20` core + `top_k: 50` + `v3` prompt (`28c/8m/40t`) |
 | **#1 Public (User Pick #1)** | `#11` (`58047501`) | **`0.20`** | `0.12` | `T=0.2`, `8192/4096`, `include_thoughts: true`, `28c/8m/40t/240s` |
 | **Official Final Score (Auto Pick #2)** | `#25` (`58634355`) | `0.18` | **`0.13`** | `T=1.0/k=64` solver + `T=0.1` `patch_reviewer` `AgentTool` |
-| **Final Submission** | `#30` (`59218406`) | `0.17` | `0.12` | Hardened `0.20` + conditional Pass@2 `fresh_debugger` `AgentTool` |
+| **Final In-Competition Sub** | `#30` (`59218406`) | `0.17` | `0.12` | Hardened `0.20` + conditional Pass@2 `fresh_debugger` `AgentTool` |
+| **Late Validation (`#13+`)** | **`#31`** *(Late)* | **`0.17`** | **`0.13`** | `#13` (`T=0.1`) + `60s` timeout + `python3` fallback + prompt scrub (`0.147` H-Mean; `T=0.1` pair avg `0.170` Pub / `0.165` Priv) |
 
 **Core Takeaway:** Across 29 scored submissions (`Pearson r = +0.214` between Public and Private among tuned runs), **100% (`4/4`)** of runs reaching `>= 0.17` Private (`#13`, `#22`, `#09`, `#19`) used a **single root `swe_agent` (`gemma-4-31b-it-qat-w4a16-ct`), all 9 native tools, `0` skills, `0` sub-agents, `0` LoRA, `28` calls / `8` min / `40` turns, `include_thoughts: true`, `max_output_tokens >= 8192`, and `temperature: 0.1–0.2`**.
 
@@ -50,7 +51,8 @@ gemma-4-developer-agent/
 │   ├── sub13_0.17pub_0.20priv_best_dual.zip         # #13 (58112638) — #1 Overall & #1 Private
 │   ├── sub11_0.20pub_0.12priv_best_pub.zip          # #11 (58047501) — #1 Public (User Pick #1)
 │   ├── sub25_0.18pub_0.13priv_auto_pick.zip         # #25 (58634355) — Official Final 0.13 (Auto Pick #2)
-│   └── sub30_0.17pub_0.12priv_finalist_c.zip        # #30 (59218406) — Final Submission
+│   ├── sub30_0.17pub_0.12priv_finalist_c.zip        # #30 (59218406) — Final In-Competition Submission
+│   └── sub31_late_0.17pub_0.13priv_golden13plus.zip # #31 (Late)     — Prospective Golden #13+ Validation (0.17 Pub / 0.13 Priv)
 ├── data/
 │   └── HARNESS_README.md                            # Official swegemma harness specification (tasks.jsonl excluded via .gitignore)
 ├── notebooks/

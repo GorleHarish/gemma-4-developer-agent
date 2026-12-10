@@ -19,6 +19,7 @@ Out of 29 scored submissions, **only two** scored `>= 0.15` on **both** Public a
 | **4 (tie)** | **`#19`** (`58334746`) | `0.13` | **`0.17`** | `0.13` | `0.147` | `0.150` | **`max_output_tokens: 12288`** (`tb=4096`, stopped mid-JSON edit truncation) + `python3` fallback + 1-line routine thoughts (`28c/8m/40t`) |
 | **4 (tie)** | **`#18`** (`58293322`) | `0.17` | `0.13` | `0.13` | `0.147` | `0.150` | 1-line `Target\|Finding\|Next`, `8192/4096`, 2-miss grep pivot to `tests/`/`HEAD~1`, function-level slicing (`28c/8m/40t`) |
 | **4 (tie)** | **`#26`** (`58717417`) | `0.17` | `0.13` | `0.13` | `0.147` | `0.150` | `slot1_v4`: `5120/3072`, `T=0.4/k=64`, `35c/6m/44t/120s`, 1-fail parser valve, `6.69 KB` prompt |
+| **4 (tie)** | **`#31`** *(Late)* | `0.17` | `0.13` | `0.13` | `0.147` | `0.150` | **Prospective `#13+` validation:** `#13` (`T=0.1`) + `#09` `60s` timeout + `#19` `python3` fallback + `/tmp/repro.py` & `docs_src`/`OpenAPI` scrub (`6,726 B`) |
 
 **Compare with Public-only spikes that shook down on Private:**
 - `#11` (`58047501`): `0.20` Pub / `0.12` Priv -> Floor `0.12`, Harmonic Mean `0.150` (byte-identical to `#13` except `temperature: 0.2`).
@@ -39,7 +40,11 @@ Out of 29 scored submissions, **only two** scored `>= 0.15` on **both** Public a
   -temperature: 0.2
   +temperature: 0.1
   ```
-- **Result (`#13` vs `#11` & `#17`):** Two byte-identical `T=0.2` runs averaged **`0.185` Pub / `0.110` Priv (`0.148` mean, floor `0.10–0.12`)**; flipping ONLY `temperature: 0.2 -> 0.1` (`#13`) jumped to **`0.17` Pub / `0.20` Priv (`0.185` mean, floor `0.17`)** — a **`+0.090` Private LB lift**!
+- **Result (`#13` & `#31` Late vs `#11` & `#17`):**
+  - Two byte-identical `T=0.2` runs (`#11` `0.20/0.12`, `#17` `0.17/0.10`) averaged **`0.185` Pub / `0.110` Priv (`0.148` mean, floor `0.10–0.12`)**.
+  - Pure 1-char flip `T=0.2 -> 0.1` (`#13`) jumped to **`0.17` Pub / `0.20` Priv (`0.185` mean, floor `0.17`)** (`+0.090` Private over `T=0.2` avg).
+  - Our prospective Late Validation `#31` (`#13` `T=0.1` + `60s` timeout + `python3` fallback + prompt scrub) scored **`0.17` Pub / `0.13` Priv (`0.150` mean, floor `0.13`)** — bringing the `T=0.1` pair average to **`0.170` Pub / `0.165` Priv (`0.168` mean)** (`+0.055` Private over `T=0.2`!).
+- **Honest Calibration:** `T=0.1` genuinely held Public rock-steady (`0.17` twice) and lifted mean Private (`+0.055`), **and** `#31` proved `#13`'s `0.20` sat at the upper variance tail of an unadapted-base **`~0.16–0.17` expected ceiling** — stacking single-run tweaks (`#13 + #09 + #19`) did **not** stack additively.
 - **Why:** Verbatim `old_string` copying in `edit_file` and exact symbol/indent fidelity improve at `T=0.1` on the unadapted `31B-QAT` model (unlike off-policy LoRA, which collapsed into repetition loops at low `T`).
 
 ### 3. Avoid Repo-Specific Hotspot Maps (Keep Navigation Generic)
@@ -104,11 +109,13 @@ thinking_config:
 
 # eval_config.yaml (100% of >=0.17 Private runs used 28c / 8m / 40t)
 evaluation:
-  timeout_seconds: 60        # Prevents hung commands/tests on unfamiliar repos (#09 = 0.17 Priv)
+  timeout_seconds: 240       # #13 (0.20 Priv) used 240s; #09 (0.17) used 60s, while #31 Late (60s + edits) got 0.13 Priv — A/B 60s vs 240s isolated
   max_tool_calls: 28         # Fires budget_warning at Call 18
   max_time_minutes: 8        # Survives 2-vCPU Docker test suites
   max_turns: 40              # Hard ceiling (<= max_tool_calls + 12)
 ```
+
+> **Prospective Validation Reality Check (`#31` Late = `0.17` Pub / `0.13` Priv):** Bundling `#13` (`T=0.1`) + `#09` (`60s` timeout) + `#19` (`python3` edit fallback) + prompt scrub held `0.17` Public and tied Rank 4 dual-split (`0.147` H-Mean), confirming two hard lessons: (1) stacking single-run winners doesn't add linearly (regression to the mean, plus `60s` may clip occasional slow 2-vCPU Private test suites), and (2) unadapted `gemma-4-31b-it-qat-w4a16-ct` saturates around **`~0.16–0.17`** expected score — breaking reliably into `0.22+` requires **on-policy RLVR / rejection-sampled fine-tuning** or execution-verified multi-candidate search (`Pass@K`).
 
 ### 3 Rules for Evaluating Improvements on Top of This Blueprint
 1. **Always Run Paired Head-to-Head Against This Exact Anchor:** Never accept a change that beats an intermediate/weak baseline; only ship changes that beat the live anchor on a multi-repo blind split (`>= 4` distinct repos) with **zero post-eval edits**.
