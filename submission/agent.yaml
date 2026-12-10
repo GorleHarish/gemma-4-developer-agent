@@ -1,48 +1,15 @@
-name: "Gemma4-Developer-Agent"
-version: "1.0.0"
-description: "Autonomous SWE agent using Gemma 4 with AST graph traversal and surgical verification"
-
-# Target base model in Kaggle offline environment
-# Supported options:
-# - gemma-4-31b-it-qat-w4a16-ct (Primary recommended)
-# - gemma-4-12b-it-qat-w4a16-ct (Faster inference)
-# - gemma-4-e4b-it-qat-w4a16-ct / gemma-4-e2b-it-qat-w4a16-ct (Edge variants)
-model: "gemma-4-e2b-it-qat-w4a16-ct"
-
-# Primary system prompt template
-system_prompt: "prompts/system.md"
-
-# Generation & sampling parameters
-sampling_config: "configs/sampling.yaml"
-
-# Execution constraints & budgets
-limits:
-  max_turns: 30
-  max_tool_calls: 100
-  max_time_minutes: 45
-  max_context_tokens: 32768
-  timeout_per_step_seconds: 120
-
-# Whitelist of closed host tools registered in ToolRegistry
+name: swe_agent
+model: gemma-4-31b-it-qat-w4a16-ct
+description: "Autonomous software engineering agent that localizes bugs, applies surgical code edits, verifies with targeted tests, and submits a clean patch."
+instruction: !include prompts/system.md
 tools:
-  # File Operations
-  - "read_file"
-  - "edit_file"
-  - "write_file"
-  # Code Graph & Semantic Retrieval
-  - "get_code_neighbors"
-  - "get_code_subgraph"
-  - "search_similar_code"
-  # Execution & Verification
-  - "run_command"
-  - "get_status"
-  - "submit_patch"
-
-# Specialized sub-agents for multi-agent delegation
-sub_agents:
-  explorer: "sub_agents/explorer.yaml"
-  coder: "sub_agents/coder.yaml"
-  verifier: "sub_agents/verifier.yaml"
-
-# LoRA adapters path (populated when fine-tuning is used)
-# adapters_dir: "adapters/main_lora"
+  - run_command
+  - read_file
+  - edit_file
+  - write_file
+  - get_status
+  - submit_patch
+  - get_code_neighbors
+  - search_similar_code
+  - get_code_subgraph
+generate_content_config: !include configs/sampling.yaml

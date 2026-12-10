@@ -1,0 +1,2973 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemma 4 Developer Agent — Competition Case Study &amp; Config Anatomy</title>
+
+    <!-- Fonts: Swiss Editorial Pairing (Fraunces + Plus Jakarta Sans + JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           THEME CUSTOM PROPERTIES (SWISS EDITORIAL)
+           Light default for effortless reading; 1-click dark mode supported
+           =========================================== */
+        :root {
+            --bg-canvas: #F6F5F0;
+            --bg-surface: #FFFFFF;
+            --bg-muted: #EFECE5;
+            --bg-code: #16181D;
+            --text-code: #E5E7EB;
+
+            --ink-primary: #14161A;
+            --ink-secondary: #4B5160;
+            --ink-muted: #767D8C;
+            --border-hairline: #E3E0D7;
+            --border-strong: #CEC9BC;
+
+            --accent: #2563EB;
+            --accent-soft: #EFF4FF;
+            --accent-border: #BFDBFE;
+
+            --good: #059669;
+            --good-soft: #ECFDF5;
+            --good-border: #A7F3D0;
+
+            --bad: #DC2626;
+            --bad-soft: #FEF2F2;
+            --bad-border: #FECACA;
+
+            --warn: #D97706;
+            --warn-soft: #FFFBEB;
+            --warn-border: #FDE68A;
+
+            --purple: #7C3AED;
+            --purple-soft: #F5F3FF;
+
+            --shadow-card: 0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px rgba(20, 22, 26, 0.04);
+            --shadow-pop: 0 12px 36px rgba(20, 22, 26, 0.14);
+
+            --font-display: 'Fraunces', Georgia, serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --duration-normal: 0.45s;
+        }
+
+        html[data-theme="dark"] {
+            --bg-canvas: #111318;
+            --bg-surface: #1A1D24;
+            --bg-muted: #222630;
+            --bg-code: #0C0E12;
+            --text-code: #E5E7EB;
+
+            --ink-primary: #F3F4F6;
+            --ink-secondary: #B0B7C3;
+            --ink-muted: #7D8596;
+            --border-hairline: #282D38;
+            --border-strong: #394050;
+
+            --accent: #60A5FA;
+            --accent-soft: rgba(96, 165, 250, 0.13);
+            --accent-border: rgba(96, 165, 250, 0.35);
+
+            --good: #34D399;
+            --good-soft: rgba(52, 211, 153, 0.13);
+            --good-border: rgba(52, 211, 153, 0.35);
+
+            --bad: #F87171;
+            --bad-soft: rgba(248, 113, 113, 0.13);
+            --bad-border: rgba(248, 113, 113, 0.35);
+
+            --warn: #FBBF24;
+            --warn-soft: rgba(251, 191, 36, 0.13);
+            --warn-border: rgba(251, 191, 36, 0.35);
+
+            --purple: #A78BFA;
+            --purple-soft: rgba(167, 139, 250, 0.13);
+
+            --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
+            --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.55);
+        }
+
+        /* ===========================================
+           RESET
+           =========================================== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ===========================================
+           VIEWPORT FITTING: MANDATORY BASE STYLES
+           Include this ENTIRE file in every presentation.
+           These styles ensure slides fit exactly in the viewport.
+           =========================================== */
+
+        /* 1. Lock html/body to viewport */
+        html, body {
+            height: 100%;
+            overflow-x: hidden;
+        }
+
+        html {
+            scroll-snap-type: y mandatory;
+            scroll-behavior: smooth;
+        }
+
+        /* 2. Each slide = exact viewport height */
+        .slide {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh; /* Dynamic viewport height for mobile browsers */
+            overflow: hidden; /* CRITICAL: Prevent ANY overflow */
+            scroll-snap-align: start;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* 3. Content container with flex for centering */
+        .slide-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            max-height: 100%;
+            overflow: hidden; /* Double-protection against overflow */
+            padding: var(--slide-padding);
+        }
+
+        /* 4. ALL typography uses clamp() for responsive scaling */
+        :root {
+            /* Titles scale from mobile to desktop */
+            --title-size: clamp(1.5rem, 5vw, 4rem);
+            --h2-size: clamp(1.25rem, 3.5vw, 2.5rem);
+            --h3-size: clamp(1rem, 2.5vw, 1.75rem);
+
+            /* Body text */
+            --body-size: clamp(0.75rem, 1.5vw, 1.125rem);
+            --small-size: clamp(0.65rem, 1vw, 0.875rem);
+
+            /* Spacing scales with viewport */
+            --slide-padding: clamp(1rem, 4vw, 4rem);
+            --content-gap: clamp(0.5rem, 2vw, 2rem);
+            --element-gap: clamp(0.25rem, 1vw, 1rem);
+        }
+
+        /* 5. Cards/containers use viewport-relative max sizes */
+        .card, .container, .content-box {
+            max-width: min(90vw, 1000px);
+            max-height: min(80vh, 700px);
+        }
+
+        /* 6. Lists auto-scale with viewport */
+        .feature-list, .bullet-list {
+            gap: clamp(0.4rem, 1vh, 1rem);
+        }
+
+        .feature-list li, .bullet-list li {
+            font-size: var(--body-size);
+            line-height: 1.4;
+        }
+
+        /* 7. Grids adapt to available space */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+            gap: clamp(0.5rem, 1.5vw, 1rem);
+        }
+
+        /* 8. Images constrained to viewport */
+        img, .image-container {
+            max-width: 100%;
+            max-height: min(50vh, 400px);
+            object-fit: contain;
+        }
+
+        /* ===========================================
+           RESPONSIVE BREAKPOINTS
+           Aggressive scaling for smaller viewports
+           =========================================== */
+
+        /* Short viewports (< 700px height) */
+        @media (max-height: 700px) {
+            :root {
+                --slide-padding: clamp(0.75rem, 3vw, 2rem);
+                --content-gap: clamp(0.4rem, 1.5vw, 1rem);
+                --title-size: clamp(1.25rem, 4.5vw, 2.5rem);
+                --h2-size: clamp(1rem, 3vw, 1.75rem);
+            }
+        }
+
+        /* Very short viewports (< 600px height) */
+        @media (max-height: 600px) {
+            :root {
+                --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem);
+                --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+                --title-size: clamp(1.1rem, 4vw, 2rem);
+                --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
+            }
+
+            /* Hide non-essential elements */
+            .nav-dots, .keyboard-hint, .decorative {
+                display: none;
+            }
+        }
+
+        /* Extremely short (landscape phones, < 500px height) */
+        @media (max-height: 500px) {
+            :root {
+                --slide-padding: clamp(0.4rem, 2vw, 1rem);
+                --title-size: clamp(1rem, 3.5vw, 1.5rem);
+                --h2-size: clamp(0.9rem, 2.5vw, 1.25rem);
+                --body-size: clamp(0.65rem, 1vw, 0.85rem);
+            }
+        }
+
+        /* Narrow viewports (< 600px width) */
+        @media (max-width: 600px) {
+            :root {
+                --title-size: clamp(1.25rem, 7vw, 2.5rem);
+            }
+
+            /* Stack grids vertically */
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===========================================
+           REDUCED MOTION
+           Respect user preferences
+           =========================================== */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+
+            html {
+                scroll-behavior: auto;
+            }
+        }
+
+        /* ===========================================
+           EDITORIAL CANVAS & PERSISTENT UX CHROME
+           =========================================== */
+        body {
+            background: var(--bg-canvas);
+            color: var(--ink-primary);
+            font-family: var(--font-body);
+            -webkit-font-smoothing: antialiased;
+            transition: background 0.25s ease, color 0.25s ease;
+        }
+
+        .slide {
+            background: var(--bg-canvas);
+            padding: clamp(3.3rem, 7.5vh, 4.4rem) clamp(1.5rem, 4.5vw, 4.5rem) clamp(3.1rem, 6.8vh, 4rem);
+        }
+
+        /* Subtle Swiss paper dot grid */
+        .slide::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(var(--border-strong) 0.75px, transparent 0.75px);
+            background-size: 28px 28px;
+            opacity: 0.35;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .slide-inner {
+            position: relative;
+            z-index: 1;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: min(92vw, 1220px);
+            margin: 0 auto;
+            min-height: 0;
+            gap: clamp(0.65rem, 1.6vh, 1.25rem);
+        }
+
+        /* Top progress line */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            width: 0%;
+            background: var(--accent);
+            z-index: 9500;
+            transition: width 0.25s var(--ease-out-expo);
+        }
+
+        /* Top navigation bar — clean, calm, tactile */
+        .top-bar {
+            position: fixed;
+            top: 3px;
+            left: 0;
+            right: 0;
+            height: clamp(2.5rem, 5.6vh, 3.25rem);
+            padding: 0 clamp(1.2rem, 3.5vw, 2.8rem);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            background: color-mix(in srgb, var(--bg-canvas) 88%, transparent);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-hairline);
+            z-index: 9000;
+        }
+
+        .top-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            font-weight: 700;
+            font-size: clamp(0.7rem, 0.95vw, 0.84rem);
+            color: var(--ink-primary);
+            white-space: nowrap;
+        }
+
+        .brand-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            font-weight: 700;
+        }
+
+        .chapter-nav {
+            display: flex;
+            align-items: center;
+            gap: clamp(0.2rem, 0.5vw, 0.45rem);
+            background: var(--bg-muted);
+            padding: 3px;
+            border-radius: 999px;
+            border: 1px solid var(--border-hairline);
+        }
+
+        .chapter-btn {
+            border: none;
+            background: transparent;
+            color: var(--ink-secondary);
+            font-family: var(--font-body);
+            font-size: clamp(0.64rem, 0.85vw, 0.76rem);
+            font-weight: 600;
+            padding: 0.28rem clamp(0.5rem, 0.9vw, 0.8rem);
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .chapter-btn:hover { color: var(--ink-primary); }
+
+        .chapter-btn.active {
+            background: var(--bg-surface);
+            color: var(--accent);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        .top-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .ux-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            border: 1px solid var(--border-hairline);
+            background: var(--bg-surface);
+            color: var(--ink-secondary);
+            font-family: var(--font-body);
+            font-size: clamp(0.64rem, 0.84vw, 0.76rem);
+            font-weight: 600;
+            padding: 0.3rem 0.62rem;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .ux-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .ux-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .edit-only { display: none; }
+        body.editing-mode .edit-only { display: inline-flex; }
+
+        /* Bottom UX Navigation Dock */
+        .bottom-dock {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: clamp(2.4rem, 5.2vh, 3rem);
+            padding: 0 clamp(1.2rem, 3.5vw, 2.8rem);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: color-mix(in srgb, var(--bg-canvas) 90%, transparent);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--border-hairline);
+            z-index: 9000;
+            font-size: clamp(0.64rem, 0.84vw, 0.76rem);
+        }
+
+        .dock-hint {
+            color: var(--ink-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .kbd {
+            font-family: var(--font-mono);
+            font-size: 0.85em;
+            padding: 0.1rem 0.35rem;
+            border-radius: 4px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-strong);
+            color: var(--ink-secondary);
+        }
+
+        .dock-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+        }
+
+        .dock-counter {
+            font-family: var(--font-mono);
+            font-weight: 600;
+            color: var(--ink-primary);
+            min-width: 4.2em;
+            text-align: center;
+        }
+
+        /* Subtle right-edge dots */
+        .nav-dots {
+            position: fixed;
+            right: clamp(0.5rem, 1.1vw, 1rem);
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: clamp(5px, 0.85vh, 8px);
+            z-index: 8000;
+        }
+
+        .nav-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--border-strong);
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            transition: height 0.25s var(--ease-out-expo), background 0.2s ease;
+        }
+
+        .nav-dot.active {
+            height: 18px;
+            background: var(--accent);
+        }
+
+        /* ===========================================
+           SLIDE HEADER & TYPOGRAPHY HIERARCHY
+           =========================================== */
+        .slide-head {
+            display: flex;
+            flex-direction: column;
+            gap: clamp(0.2rem, 0.5vh, 0.4rem);
+            flex-shrink: 0;
+        }
+
+        .eyebrow-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .eyebrow {
+            font-family: var(--font-mono);
+            font-size: clamp(0.62rem, 0.84vw, 0.74rem);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--accent);
+        }
+
+        .slide-meta {
+            font-family: var(--font-mono);
+            font-size: clamp(0.6rem, 0.8vw, 0.72rem);
+            color: var(--ink-muted);
+        }
+
+        .slide-title {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(1.35rem, 2.65vw, 2.25rem);
+            line-height: 1.12;
+            letter-spacing: -0.02em;
+            color: var(--ink-primary);
+        }
+
+        .takeaway {
+            font-size: clamp(0.8rem, 1.18vw, 0.98rem);
+            color: var(--ink-secondary);
+            line-height: 1.45;
+            max-width: 82ch;
+        }
+
+        .takeaway strong { color: var(--ink-primary); font-weight: 700; }
+
+        .slide-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 0;
+            gap: clamp(0.55rem, 1.35vh, 1.05rem);
+        }
+
+        /* ===========================================
+           CARDS, GRIDS, BADGES & INLINE GLOSSARY TERMS
+           =========================================== */
+        .box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-hairline);
+            border-radius: clamp(10px, 1vw, 14px);
+            padding: clamp(0.75rem, 1.5vw, 1.25rem);
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: clamp(0.35rem, 0.8vh, 0.6rem);
+            min-height: 0;
+        }
+
+        .box.accent {
+            background: var(--accent-soft);
+            border-color: var(--accent-border);
+        }
+
+        .box.good {
+            background: var(--good-soft);
+            border-color: var(--good-border);
+        }
+
+        .box.bad {
+            background: var(--bad-soft);
+            border-color: var(--bad-border);
+        }
+
+        .box.warn {
+            background: var(--warn-soft);
+            border-color: var(--warn-border);
+        }
+
+        .box.hero-accent {
+            background: linear-gradient(145deg, #1E3A8A 0%, #2563EB 100%);
+            border-color: transparent;
+            color: #ffffff;
+            box-shadow: 0 18px 42px rgba(37, 99, 235, 0.24);
+        }
+
+        .box.hero-accent p, .box.hero-accent .muted-in-hero {
+            color: rgba(255, 255, 255, 0.84);
+        }
+
+        .box.hero-accent code {
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .box-tag {
+            font-family: var(--font-mono);
+            font-size: clamp(0.58rem, 0.78vw, 0.7rem);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: var(--ink-muted);
+        }
+
+        .box.accent .box-tag { color: var(--accent); }
+        .box.good .box-tag { color: var(--good); }
+        .box.bad .box-tag { color: var(--bad); }
+        .box.warn .box-tag { color: var(--warn); }
+
+        .box h3 {
+            font-family: var(--font-body);
+            font-weight: 700;
+            font-size: clamp(0.88rem, 1.25vw, 1.08rem);
+            line-height: 1.25;
+            color: var(--ink-primary);
+        }
+
+        .box p, .box li {
+            font-size: clamp(0.72rem, 1.02vw, 0.88rem);
+            color: var(--ink-secondary);
+            line-height: 1.46;
+        }
+
+        .box strong { color: var(--ink-primary); }
+
+        .big-num {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(1.8rem, 3.6vw, 3.1rem);
+            line-height: 1;
+            letter-spacing: -0.03em;
+        }
+
+        .mono { font-family: var(--font-mono); }
+        .c-accent { color: var(--accent); }
+        .c-good { color: var(--good); }
+        .c-bad { color: var(--bad); }
+        .c-warn { color: var(--warn); }
+
+        code {
+            font-family: var(--font-mono);
+            font-size: 0.86em;
+            background: var(--bg-muted);
+            border: 1px solid var(--border-hairline);
+            color: var(--ink-primary);
+            padding: 0.08em 0.35em;
+            border-radius: 5px;
+        }
+
+        /* Interactive inline glossary term trigger */
+        .term {
+            border-bottom: 1.5px dotted var(--accent);
+            color: var(--ink-primary);
+            font-weight: 600;
+            cursor: help;
+            padding-bottom: 1px;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .term:hover, .term:focus {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.7rem, 1.6vw, 1.25rem); min-height: 0; }
+        .cols-2-wide { display: grid; grid-template-columns: 1.22fr 0.78fr; gap: clamp(0.7rem, 1.6vw, 1.25rem); min-height: 0; }
+        .cols-2-right { display: grid; grid-template-columns: 0.88fr 1.12fr; gap: clamp(0.7rem, 1.6vw, 1.25rem); min-height: 0; }
+        .cols-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.6rem, 1.3vw, 1rem); min-height: 0; }
+        .cols-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.55rem, 1.2vw, 0.95rem); min-height: 0; }
+        .cols-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(0.45rem, 1vw, 0.75rem); min-height: 0; }
+
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-family: var(--font-mono);
+            font-size: clamp(0.6rem, 0.82vw, 0.74rem);
+            font-weight: 600;
+            padding: 0.25rem 0.6rem;
+            border-radius: 999px;
+            background: var(--bg-muted);
+            border: 1px solid var(--border-hairline);
+            color: var(--ink-secondary);
+            white-space: nowrap;
+        }
+
+        .chip.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+        .chip.good { background: var(--good-soft); border-color: var(--good-border); color: var(--good); }
+        .chip.bad { background: var(--bad-soft); border-color: var(--bad-border); color: var(--bad); }
+        .chip.warn { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn); }
+
+        .clean-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: clamp(0.35rem, 0.8vh, 0.6rem);
+        }
+
+        .clean-list li {
+            position: relative;
+            padding-left: 1.15em;
+            font-size: clamp(0.73rem, 1.02vw, 0.88rem);
+            line-height: 1.44;
+            color: var(--ink-secondary);
+        }
+
+        .clean-list li::before {
+            content: "→";
+            position: absolute;
+            left: 0;
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .clean-list.good-list li::before { content: "✓"; color: var(--good); }
+        .clean-list.bad-list li::before { content: "✕"; color: var(--bad); }
+
+        /* ===========================================
+           CODE & DIFF BLOCKS
+           =========================================== */
+        .code-card {
+            background: var(--bg-code);
+            color: var(--text-code);
+            border-radius: 10px;
+            padding: clamp(0.65rem, 1.25vw, 1rem);
+            font-family: var(--font-mono);
+            font-size: clamp(0.63rem, 0.88vw, 0.79rem);
+            line-height: 1.5;
+            white-space: pre;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .code-card .c { color: #8B949E; }
+        .code-card .k { color: #79C0FF; }
+        .code-card .v { color: #D2A8FF; }
+        .code-card .g { color: #56D364; }
+        .code-card .w { color: #FFA657; }
+        .diff-del {
+            display: block;
+            background: rgba(248, 81, 73, 0.22);
+            color: #FFA198;
+            padding: 0.14em 0.5em;
+            margin: 0 calc(-1 * clamp(0.3rem, 0.6vw, 0.5rem));
+        }
+        .diff-add {
+            display: block;
+            background: rgba(46, 160, 67, 0.26);
+            color: #7EE787;
+            padding: 0.14em 0.5em;
+            margin: 0 calc(-1 * clamp(0.3rem, 0.6vw, 0.5rem));
+            font-weight: 700;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.08);
+            color: #E5E7EB;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            padding: 0.22rem 0.55rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .copy-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+        /* ===========================================
+           TABLES, CHARTS & INTERACTIVE SEGMENTS
+           =========================================== */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: clamp(0.68rem, 0.94vw, 0.84rem);
+        }
+
+        .data-table th {
+            text-align: left;
+            font-family: var(--font-mono);
+            font-size: clamp(0.58rem, 0.76vw, 0.68rem);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--ink-muted);
+            padding: clamp(0.36rem, 0.7vh, 0.55rem) clamp(0.45rem, 0.8vw, 0.7rem);
+            border-bottom: 1.5px solid var(--border-strong);
+        }
+
+        .data-table td {
+            padding: clamp(0.38rem, 0.75vh, 0.58rem) clamp(0.45rem, 0.8vw, 0.7rem);
+            border-bottom: 1px solid var(--border-hairline);
+            color: var(--ink-secondary);
+            vertical-align: middle;
+        }
+
+        .data-table tr.champ {
+            background: var(--accent-soft);
+        }
+
+        .data-table tr.champ td {
+            color: var(--ink-primary);
+            font-weight: 600;
+        }
+
+        .data-table td.num, .data-table th.num {
+            text-align: center;
+            font-family: var(--font-mono);
+        }
+
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: clamp(0.32rem, 0.75vh, 0.56rem);
+        }
+
+        .bar-row {
+            display: grid;
+            grid-template-columns: minmax(150px, 29%) 1fr minmax(105px, 15%);
+            align-items: center;
+            gap: clamp(0.55rem, 1.1vw, 0.95rem);
+        }
+
+        .bar-label {
+            font-size: clamp(0.68rem, 0.94vw, 0.84rem);
+            font-weight: 600;
+            color: var(--ink-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bar-track {
+            height: clamp(13px, 2vh, 20px);
+            background: var(--bg-muted);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: #94A3B8;
+            transform-origin: left;
+            transform: scaleX(0);
+            transition: transform 0.8s var(--ease-out-expo);
+        }
+
+        .slide.visible .bar-fill { transform: scaleX(1); }
+        .bar-fill.win { background: var(--accent); }
+        .bar-fill.bad { background: var(--bad); opacity: 0.78; }
+
+        .bar-val {
+            font-family: var(--font-mono);
+            font-size: clamp(0.62rem, 0.84vw, 0.76rem);
+            color: var(--ink-secondary);
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .seg-bar {
+            display: flex;
+            width: 100%;
+            height: clamp(32px, 5vh, 46px);
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border-strong);
+            font-family: var(--font-mono);
+            font-size: clamp(0.58rem, 0.8vw, 0.74rem);
+            font-weight: 700;
+        }
+
+        .seg {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 0.35rem;
+            white-space: nowrap;
+            overflow: hidden;
+            transition: filter 0.15s ease, opacity 0.15s ease;
+        }
+
+        .seg.clickable { cursor: pointer; }
+        .seg.clickable:hover { filter: brightness(1.08); }
+        .seg.dim { opacity: 0.42; }
+
+        /* Interactive File Cards & Zone Selector Tabs */
+        .file-tile {
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-hairline);
+            border-radius: 10px;
+            padding: clamp(0.55rem, 1.1vw, 0.85rem);
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: inherit;
+        }
+
+        .file-tile:hover, .file-tile.active {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+            transform: translateX(3px);
+        }
+
+        .zone-tabs {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: clamp(0.35rem, 0.8vw, 0.65rem);
+        }
+
+        .zone-tab {
+            border: 1.5px solid var(--border-hairline);
+            background: var(--bg-surface);
+            border-radius: 10px;
+            padding: clamp(0.45rem, 0.9vw, 0.72rem);
+            text-align: left;
+            cursor: pointer;
+            font-family: inherit;
+            transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 0.18rem;
+        }
+
+        .zone-tab:hover { border-color: var(--accent); }
+        .zone-tab.active {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+            transform: translateY(-2px);
+        }
+
+        /* ===========================================
+           SLIDE 1: EDITORIAL COVER LAYOUT
+           =========================================== */
+        .cover-grid {
+            display: grid;
+            grid-template-columns: 1.28fr 0.72fr;
+            gap: clamp(1rem, 2.5vw, 2.2rem);
+            align-items: stretch;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .cover-left {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: clamp(0.7rem, 1.8vh, 1.35rem);
+        }
+
+        .cover-title {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(2rem, 4.4vw, 3.65rem);
+            line-height: 1.04;
+            letter-spacing: -0.025em;
+            color: var(--ink-primary);
+        }
+
+        .cover-sub {
+            font-size: clamp(0.86rem, 1.3vw, 1.08rem);
+            color: var(--ink-secondary);
+            line-height: 1.5;
+            max-width: 50ch;
+        }
+
+        .cta-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .primary-cta {
+            border: none;
+            background: var(--accent);
+            color: #ffffff;
+            font-family: var(--font-body);
+            font-weight: 700;
+            font-size: clamp(0.76rem, 1vw, 0.9rem);
+            padding: 0.62rem 1.15rem;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+
+        .primary-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+        .ghost-cta {
+            border: 1.5px solid var(--border-strong);
+            background: var(--bg-surface);
+            color: var(--ink-primary);
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: clamp(0.74rem, 0.96vw, 0.86rem);
+            padding: 0.58rem 1rem;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .ghost-cta:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* Step flow cards */
+        .step-box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-hairline);
+            border-top: 3px solid var(--accent);
+            border-radius: 10px;
+            padding: clamp(0.55rem, 1.1vw, 0.9rem);
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            box-shadow: var(--shadow-card);
+        }
+
+        .step-box h4 {
+            font-size: clamp(0.76rem, 1.05vw, 0.92rem);
+            font-weight: 700;
+            color: var(--ink-primary);
+        }
+
+        .step-box p {
+            font-size: clamp(0.66rem, 0.88vw, 0.78rem);
+            color: var(--ink-secondary);
+            line-height: 1.4;
+        }
+
+        /* ===========================================
+           OVERLAYS: TOOLTIP POPOVER, GLOSSARY DRAWER, SLIDE GRID
+           =========================================== */
+        .term-popover {
+            position: fixed;
+            z-index: 11000;
+            width: min(320px, 86vw);
+            background: var(--bg-surface);
+            border: 1.5px solid var(--accent-border);
+            border-radius: 12px;
+            padding: 0.85rem 1rem;
+            box-shadow: var(--shadow-pop);
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(6px);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+        }
+
+        .term-popover.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+
+        .term-popover-title {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-transform: uppercase;
+            margin-bottom: 0.25rem;
+        }
+
+        .term-popover-body {
+            font-size: 0.82rem;
+            color: var(--ink-secondary);
+            line-height: 1.45;
+        }
+
+        /* Glossary slide-over drawer */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 18, 25, 0.42);
+            backdrop-filter: blur(3px);
+            z-index: 10500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+
+        .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+        .glossary-drawer {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: min(440px, 92vw);
+            background: var(--bg-surface);
+            border-left: 1px solid var(--border-hairline);
+            box-shadow: var(--shadow-pop);
+            z-index: 10600;
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.28s var(--ease-out-expo);
+        }
+
+        .glossary-drawer.open { transform: translateX(0); }
+
+        .drawer-head {
+            padding: 1rem 1.2rem;
+            border-bottom: 1px solid var(--border-hairline);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .drawer-search {
+            margin: 0.75rem 1.2rem 0.25rem;
+            padding: 0.55rem 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-canvas);
+            color: var(--ink-primary);
+            font-family: var(--font-body);
+            font-size: 0.84rem;
+        }
+
+        .drawer-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.75rem 1.2rem 1.4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .drawer-item {
+            padding: 0.72rem 0.85rem;
+            border-radius: 10px;
+            background: var(--bg-canvas);
+            border: 1px solid var(--border-hairline);
+        }
+
+        .drawer-item h4 {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--ink-primary);
+            margin-bottom: 0.2rem;
+        }
+
+        .drawer-item p {
+            font-size: 0.78rem;
+            color: var(--ink-secondary);
+            line-height: 1.45;
+        }
+
+        /* Slide Overview Grid Modal (press G) */
+        .overview-modal {
+            position: fixed;
+            inset: 0;
+            background: color-mix(in srgb, var(--bg-canvas) 94%, transparent);
+            backdrop-filter: blur(12px);
+            z-index: 10700;
+            display: flex;
+            flex-direction: column;
+            padding: clamp(1rem, 3vw, 2.2rem);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        .overview-modal.open { opacity: 1; pointer-events: auto; }
+
+        .overview-grid {
+            flex: 1;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 0.85rem;
+            padding: 1rem 0;
+        }
+
+        .overview-card {
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-hairline);
+            border-radius: 10px;
+            padding: 0.85rem;
+            text-align: left;
+            cursor: pointer;
+            font-family: inherit;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .overview-card:hover, .overview-card.current {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+            transform: translateY(-2px);
+        }
+
+        /* ===========================================
+           ENTRANCE ANIMATIONS & INLINE EDITING
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(16px);
+            transition: opacity var(--duration-normal) var(--ease-out-expo),
+                        transform var(--duration-normal) var(--ease-out-expo);
+        }
+
+        .slide.visible .reveal { opacity: 1; transform: translateY(0); }
+        .reveal.d1 { transition-delay: 0.05s; }
+        .reveal.d2 { transition-delay: 0.12s; }
+        .reveal.d3 { transition-delay: 0.19s; }
+        .reveal.d4 { transition-delay: 0.26s; }
+
+        body.editing-mode [data-editable] {
+            outline: 1.5px dashed var(--accent);
+            outline-offset: 2px;
+            border-radius: 4px;
+            cursor: text;
+        }
+
+        body.editing-mode [data-editable]:focus {
+            outline: 2px solid var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 3.6rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(12px);
+            background: var(--ink-primary);
+            color: var(--bg-surface);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 0.45rem 0.9rem;
+            border-radius: 999px;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 12000;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* Scatter SVG styling */
+        .svg-dot { cursor: pointer; transition: r 0.15s ease; }
+
+        @media (max-width: 920px) {
+            .cover-grid, .cols-2, .cols-2-wide, .cols-2-right, .cols-3, .cols-4, .cols-5, .zone-tabs {
+                grid-template-columns: 1fr;
+            }
+            .chapter-nav, .dock-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <!-- ===========================================
+         PERSISTENT UX CHROME (TOP BAR, DOTS, BOTTOM DOCK)
+         =========================================== -->
+    <div class="progress-bar" id="progressBar"></div>
+
+    <header class="top-bar" aria-label="Presentation Header">
+        <div class="top-brand">
+            <span class="brand-pill">G4</span>
+            <span>Gemma 4 SWE Agent</span>
+        </div>
+
+        <nav class="chapter-nav" id="chapterNav" aria-label="Chapters">
+            <button class="chapter-btn active" data-goto="0" data-phase="0">Overview</button>
+            <button class="chapter-btn" data-goto="2" data-phase="1">Dual-Split Proof</button>
+            <button class="chapter-btn" data-goto="6" data-phase="2">Config Anatomy</button>
+            <button class="chapter-btn" data-goto="12" data-phase="3">Lessons</button>
+            <button class="chapter-btn" data-goto="14" data-phase="4">Glossary</button>
+        </nav>
+
+        <div class="top-actions">
+            <button class="ux-btn" id="openGlossaryBtn" title="Search LLM &amp; Agent terms (?)">? Terms</button>
+            <button class="ux-btn" id="openOverviewBtn" title="View all slides (G)">⊞ Grid</button>
+            <button class="ux-btn" id="themeToggleBtn" title="Switch Light / Dark theme">☾</button>
+            <button class="ux-btn" id="editToggleBtn" title="Toggle inline text editing (E)">✎ Edit</button>
+            <button class="ux-btn edit-only" id="exportHtmlBtn" title="Export modified HTML (Ctrl/Cmd+S)">⬇ Export</button>
+            <button class="ux-btn edit-only" id="resetEditsBtn" title="Restore original text">↺ Reset</button>
+        </div>
+    </header>
+
+    <nav class="nav-dots" id="navDots" aria-label="Slide Dots"></nav>
+
+    <footer class="bottom-dock" aria-label="Slide Controls">
+        <div class="dock-hint">
+            <span>Tip: Hover <span style="border-bottom: 1.5px dotted var(--accent); font-weight: 600;">dotted terms</span> for plain-English definitions ·</span>
+            <span class="kbd">←</span><span class="kbd">→</span>
+            <span class="kbd">G</span><span>Grid</span>
+            <span class="kbd">E</span><span>Edit</span>
+        </div>
+        <div class="dock-controls">
+            <button class="ux-btn" id="prevBtn" aria-label="Previous slide">← Prev</button>
+            <span class="dock-counter" id="slideCounter">01 / 16</span>
+            <button class="ux-btn" id="nextBtn" aria-label="Next slide">Next →</button>
+        </div>
+    </footer>
+
+    <!-- Floating Glossary Popover -->
+    <div class="term-popover" id="termPopover" role="tooltip">
+        <div class="term-popover-title" id="termPopTitle"></div>
+        <div class="term-popover-body" id="termPopBody"></div>
+    </div>
+
+    <!-- Searchable Glossary Slide-Over Drawer -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <aside class="glossary-drawer" id="glossaryDrawer" aria-label="LLM &amp; Agent Glossary">
+        <div class="drawer-head">
+            <div>
+                <div class="eyebrow">First-Timer Reference</div>
+                <div style="font-weight: 700; font-size: 1rem;">LLM &amp; Agent Vocabulary</div>
+            </div>
+            <button class="ux-btn" id="closeGlossaryBtn">✕ Close</button>
+        </div>
+        <input class="drawer-search" id="glossarySearch" type="search" placeholder="Search terms (e.g. temperature, LoRA, token, shakeup)...">
+        <div class="drawer-list" id="glossaryList"></div>
+    </aside>
+
+    <!-- All-Slides Overview Modal -->
+    <div class="overview-modal" id="overviewModal" aria-label="All Slides Overview">
+        <div style="display: flex; align-items: center; justify-content: space-between; max-width: 1220px; width: 100%; margin: 0 auto;">
+            <div>
+                <div class="eyebrow">Quick Jump · Press G or Esc</div>
+                <h2 class="slide-title" style="font-size: clamp(1.2rem, 2vw, 1.7rem);">All 16 Slides</h2>
+            </div>
+            <button class="ux-btn" id="closeOverviewBtn">✕ Close</button>
+        </div>
+        <div class="overview-grid" id="overviewGrid" style="max-width: 1220px; width: 100%; margin: 0 auto;"></div>
+    </div>
+
+    <div class="toast" id="toast">Saved</div>
+
+    <!-- ===========================================
+         SLIDE 01: EDITORIAL COVER
+         =========================================== -->
+    <section class="slide" data-phase="0" data-title="Cover: Less Code, Lower Temp, Higher Private LB">
+        <div class="slide-inner">
+            <div class="cover-grid">
+                <div class="cover-left">
+                    <div class="chip-row reveal d1">
+                        <span class="chip accent">Google Kaggle · Gemma 4 SWE Agent</span>
+                        <span class="chip">30 Submissions · Oct–Dec 2026</span>
+                    </div>
+                    <h1 class="cover-title reveal d2" data-editable>Less complexity.<br>Lower temperature.<br><span class="c-accent">Higher Private LB.</span></h1>
+                    <p class="cover-sub reveal d3" data-editable>
+                        What actually worked across <strong>29 scored runs</strong> on <code>gemma-4-31b-it-qat-w4a16-ct</code> — including a <strong>1-character config change</strong> that lifted <span class="term" data-term="lb">Private LB</span> by <code>+0.090</code>, plus a visual breakdown of every config file.
+                    </p>
+                    <div class="cta-row reveal d4">
+                        <button class="primary-cta" id="startDeckBtn">Start Walkthrough →</button>
+                        <button class="ghost-cta" id="coverGlossaryBtn">New to LLM terms? Browse Glossary</button>
+                    </div>
+                </div>
+
+                <div class="box hero-accent reveal d3" style="justify-content: space-between; padding: clamp(1.1rem, 2.2vw, 1.9rem);">
+                    <div>
+                        <div class="mono muted-in-hero" style="font-size: clamp(0.62rem, 0.84vw, 0.74rem); letter-spacing: 0.08em;">#1 DUAL-SPLIT CHAMPION · SUB #13</div>
+                        <div class="big-num" style="margin-top: 0.45rem; font-size: clamp(2.8rem, 5.4vw, 4.4rem);" data-editable>0.20</div>
+                        <div style="font-weight: 700; font-size: clamp(0.9rem, 1.3vw, 1.15rem); margin-top: 0.2rem;" data-editable>Private LB · 0.17 Public LB</div>
+                        <p style="margin-top: 0.45rem;" data-editable>Highest worst-case floor (<code>0.17</code>) &amp; harmonic mean (<code>0.184</code>) of all 29 scored submissions.</p>
+                    </div>
+                    <div style="border-top: 1px solid rgba(255,255,255,0.22); padding-top: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem;">
+                        <div class="mono muted-in-hero" style="font-size: clamp(0.6rem, 0.82vw, 0.72rem);">ONLY DIFFERENCE VS #11 (0.20 / 0.12)</div>
+                        <div class="mono" style="background: rgba(0,0,0,0.28); padding: 0.48rem 0.7rem; border-radius: 8px; font-size: clamp(0.72rem, 1vw, 0.88rem);">temperature: 0.2 → 0.1</div>
+                        <div class="muted-in-hero" style="font-size: clamp(0.68rem, 0.9vw, 0.8rem);" data-editable>4 files · 7,895 B unpacked · 0 skills · 0 LoRA</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 02: HOW THE COMPETITION WORKS
+         =========================================== -->
+    <section class="slide" data-phase="0" data-title="How the Evaluation Arena Works">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">02 · The Arena</span>
+                    <span class="slide-meta">swegemma Evaluation Harness</span>
+                </div>
+                <h2 class="slide-title" data-editable>How the offline coding benchmark judges every agent</h2>
+                <p class="takeaway" data-editable>
+                    Agents fix real Python GitHub issues offline inside tight Docker limits. Half the test set comes from <strong>hidden Private repositories</strong> — exposing any brittle script or repo-specific shortcut.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-4 reveal d2">
+                    <div class="box accent">
+                        <div class="box-tag">1 · Model Hardware</div>
+                        <h3 data-editable>4× NVIDIA L4 GPUs</h3>
+                        <p data-editable>96 GB VRAM served via <span class="term" data-term="vllm">vLLM</span> (<code>TP=4</code>) with a hard <span class="term" data-term="context">32,768-token context window</span>.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">2 · Submission Rule</div>
+                        <h3 data-editable>Declarative Only</h3>
+                        <p data-editable>No <code>agent.py</code>. Only YAML, Markdown, skill scripts, and <span class="term" data-term="lora">LoRA</span> weights (<strong>&lt; 3 GiB</strong>) on one base model.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">3 · Agent Sandbox (A)</div>
+                        <h3 data-editable>2 vCPU · 4 GiB RAM</h3>
+                        <p data-editable>Air-gapped <span class="term" data-term="harness">Docker</span> (<code>network=none</code>). Heavy Python scripts that ran fast locally timed out here.</p>
+                    </div>
+                    <div class="box good">
+                        <div class="box-tag">4 · Clean Grader (B)</div>
+                        <h3 data-editable>Hermetic pytest</h3>
+                        <p data-editable>Extracts <code>git diff</code>, <strong>strips all edits to test files</strong>, applies hidden tests, and grades exact pass/fail.</p>
+                    </div>
+                </div>
+                <div class="box reveal d3" style="flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+                    <span style="font-size: clamp(0.72rem, 0.96vw, 0.86rem); color: var(--ink-secondary);"><strong style="color: var(--ink-primary);">Built-in memory guardrails:</strong> Automatic <span class="term" data-term="compaction">context compaction</span> fires when conversations grow long.</span>
+                    <div class="chip-row">
+                        <span class="chip warn">Compacts @ 14,336 tok / 15 turns</span>
+                        <span class="chip">Retains last 5 events</span>
+                        <span class="chip accent">Prefix Cache ≥ 2,048 tok</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 03: PUBLIC VS PRIVATE SHAKEUP (INTERACTIVE SCATTER)
+         =========================================== -->
+    <section class="slide" data-phase="1" data-title="Public vs Private Shakeup (Interactive Plot)">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">03 · Dual-Split Reality Check</span>
+                    <span class="slide-meta">Tuned Runs (#08–#30, n=23) · Pearson r = +0.214</span>
+                </div>
+                <h2 class="slide-title" data-editable>Why chasing single-run Public LB misled us</h2>
+                <p class="takeaway" data-editable>
+                    Hover any dot on the chart to inspect that submission. Public LB had only weak correlation (<code>r = +0.214</code>) with hidden Private repos — causing a <span class="term" data-term="lb">shakeup</span> when complex agents dropped.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-2-wide" style="flex: 1; align-items: stretch;">
+                    <div class="box reveal d2" style="justify-content: center;">
+                        <svg viewBox="0 0 540 310" style="width: 100%; max-height: 46vh; overflow: visible;" role="img" aria-label="Interactive Public vs Private LB scatter plot">
+                            <!-- Grid lines (0.05 to 0.25) -->
+                            <g stroke="var(--border-hairline)" stroke-width="1">
+                                <line x1="60" y1="265" x2="510" y2="265"/>
+                                <line x1="60" y1="205" x2="510" y2="205"/>
+                                <line x1="60" y1="145" x2="510" y2="145"/>
+                                <line x1="60" y1="85" x2="510" y2="85"/>
+                                <line x1="60" y1="25" x2="510" y2="25"/>
+                                <line x1="60" y1="25" x2="60" y2="265"/>
+                                <line x1="172.5" y1="25" x2="172.5" y2="265"/>
+                                <line x1="285" y1="25" x2="285" y2="265"/>
+                                <line x1="397.5" y1="25" x2="397.5" y2="265"/>
+                                <line x1="510" y1="25" x2="510" y2="265"/>
+                            </g>
+                            <!-- Parity diagonal (0.05 -> 0.25) -->
+                            <line x1="60" y1="265" x2="510" y2="25" stroke="var(--border-strong)" stroke-dasharray="5,5" stroke-width="1.5"/>
+                            <text x="502" y="18" text-anchor="end" fill="var(--ink-muted)" font-family="JetBrains Mono" font-size="10">Pub = Priv</text>
+
+                            <!-- Axes labels -->
+                            <g fill="var(--ink-muted)" font-family="JetBrains Mono" font-size="10">
+                                <text x="60" y="283" text-anchor="middle">0.05</text>
+                                <text x="172.5" y="283" text-anchor="middle">0.10</text>
+                                <text x="285" y="283" text-anchor="middle">0.15</text>
+                                <text x="397.5" y="283" text-anchor="middle">0.20</text>
+                                <text x="510" y="283" text-anchor="middle">0.25</text>
+                                <text x="285" y="302" text-anchor="middle" fill="var(--ink-secondary)" font-weight="600">PUBLIC LB →</text>
+                                <text x="48" y="268" text-anchor="end">0.05</text>
+                                <text x="48" y="208" text-anchor="end">0.10</text>
+                                <text x="48" y="148" text-anchor="end">0.15</text>
+                                <text x="48" y="88" text-anchor="end">0.20</text>
+                                <text x="48" y="28" text-anchor="end">0.25</text>
+                            </g>
+
+                            <!-- Exact coordinates: x = 60 + (pub - 0.05) * 2250 ; y = 265 - (priv - 0.05) * 1200 -->
+                            <circle class="svg-dot" cx="172.5" cy="205" r="6.5" fill="var(--bad)" data-sub="#24 (58577351)" data-score="0.10 Pub · 0.10 Priv" data-note="include_thoughts: false collapsed both splits by nearly half (-0.085 mean vs #13)."/>
+                            <text x="172.5" y="226" text-anchor="middle" fill="var(--bad)" font-family="JetBrains Mono" font-size="9.5">#24 No-Thought</text>
+
+                            <circle class="svg-dot" cx="217.5" cy="205" r="6.5" fill="var(--bad)" data-sub="#29 (59098116)" data-score="0.12 Pub · 0.10 Priv" data-note="Off-policy Nemotron SFT LoRA (bf16→W4A16) triggered 10 repetition loops at T=0.2."/>
+                            <text x="217.5" y="191" text-anchor="middle" fill="var(--bad)" font-family="JetBrains Mono" font-size="9.5">#29 LoRA</text>
+
+                            <circle class="svg-dot" cx="285" cy="205" r="6" fill="var(--ink-muted)" data-sub="#12 (58073619)" data-score="0.15 Pub · 0.10 Priv" data-note="Added explicit fastapi/rich/requests/httpx hotspot map — dropped Private to 0.10."/>
+                            <text x="285" y="226" text-anchor="middle" fill="var(--ink-muted)" font-family="JetBrains Mono" font-size="9.5">#12 Hotspot</text>
+
+                            <circle class="svg-dot" cx="330" cy="205" r="6" fill="var(--ink-muted)" data-sub="#17 (58258482)" data-score="0.17 Pub · 0.10 Priv" data-note="Byte-identical re-run of #11 (T=0.2) six days later — proved ±0.03 Pub / ±0.02 Priv variance."/>
+                            <text x="342" y="209" fill="var(--ink-muted)" font-family="JetBrains Mono" font-size="9.5">#17 (= #11)</text>
+
+                            <circle class="svg-dot" cx="330" cy="181" r="6" fill="var(--ink-muted)" data-sub="#30 (59218406)" data-score="0.17 Pub · 0.12 Priv" data-note="Finalist C: Hardened 0.20 + conditional Pass@2 fresh_debugger (fired 0/12 times)."/>
+                            <text x="318" y="185" text-anchor="end" fill="var(--ink-muted)" font-family="JetBrains Mono" font-size="9.5">#30 FinC</text>
+
+                            <circle class="svg-dot" cx="397.5" cy="181" r="7.5" fill="var(--accent)" data-sub="#11 (58047501) ★ User Pick #1" data-score="0.20 Pub · 0.12 Priv" data-note="Peak Public LB (T=0.2); byte-identical to #13 except for 1 temperature digit."/>
+                            <text x="409" y="185" fill="var(--accent)" font-family="JetBrains Mono" font-size="10" font-weight="700">#11 (0.20/0.12)</text>
+
+                            <circle class="svg-dot" cx="352.5" cy="169" r="7" fill="var(--warn)" data-sub="#25 (58634355) ★ Auto Pick #2" data-score="0.18 Pub · 0.13 Priv" data-note="Official final 0.13: T=1.0 solver + patch_reviewer AgentTool (rubber-stamped 8/8 PASS)."/>
+                            <text x="364" y="164" fill="var(--warn)" font-family="JetBrains Mono" font-size="10" font-weight="600">#25 (0.18/0.13)</text>
+
+                            <circle class="svg-dot" cx="240" cy="121" r="7" fill="var(--good)" data-sub="#09 (60s) &amp; #19 (12,288 out)" data-score="0.13 Pub · 0.17 Priv" data-note="#09 added 60s cmd timeout (+0.05 Priv vs #08); #19 raised max_output_tokens to 12288."/>
+                            <text x="228" y="116" text-anchor="end" fill="var(--good)" font-family="JetBrains Mono" font-size="9.5" font-weight="600">#09 &amp; #19</text>
+                            <text x="228" y="128" text-anchor="end" fill="var(--good)" font-family="JetBrains Mono" font-size="9.5">0.13 / 0.17</text>
+
+                            <circle class="svg-dot" cx="285" cy="121" r="7.5" fill="var(--good)" data-sub="#22 (58458707) · #2 Dual-Split" data-score="0.15 Pub · 0.17 Priv" data-note="Clean 0.20 core + top_k: 50 + v3 prompt (repro-first, get_status <120s guard)."/>
+                            <text x="297" y="125" fill="var(--good)" font-family="JetBrains Mono" font-size="10" font-weight="700">#22 (0.15/0.17)</text>
+
+                            <circle cx="330" cy="85" r="15" fill="var(--accent-soft)" stroke="var(--accent-border)"/>
+                            <circle class="svg-dot" cx="330" cy="85" r="9" fill="var(--accent)" stroke="#ffffff" stroke-width="2" data-sub="#13 (58112638) · #1 Dual-Split Champion" data-score="0.17 Pub · 0.20 Priv" data-note="Byte-identical to #11 with ONLY temperature: 0.2 → 0.1 (+0.090 Private lift over T=0.2 avg)."/>
+                            <text x="347" y="81" fill="var(--accent)" font-family="Plus Jakarta Sans" font-size="11.5" font-weight="700">#13 Champion</text>
+                            <text x="347" y="95" fill="var(--ink-secondary)" font-family="JetBrains Mono" font-size="10.5" font-weight="600">0.17 Pub · 0.20 Priv</text>
+                        </svg>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: clamp(0.5rem, 1.1vh, 0.85rem);">
+                        <!-- Live Hover Inspector Card -->
+                        <div class="box accent" id="scatterInspector" style="flex: 1.1; justify-content: center;">
+                            <div class="box-tag" id="inspSub">#13 (58112638) · #1 DUAL-SPLIT CHAMPION</div>
+                            <div class="big-num c-accent" id="inspScore" style="font-size: clamp(1.3rem, 2.2vw, 1.85rem);">0.17 Pub · 0.20 Priv</div>
+                            <p id="inspNote">Byte-identical to #11 with ONLY <code>temperature: 0.2 → 0.1</code> (+0.090 Private lift over T=0.2 avg). Hover other dots to inspect.</p>
+                        </div>
+                        <div class="box" style="flex: 0.9; justify-content: center;">
+                            <div class="box-tag">RUN-TO-RUN VARIANCE</div>
+                            <h3 data-editable>±0.03 Pub · ±0.02 Priv</h3>
+                            <p data-editable>Identical zip <code>#11</code> (<code>0.20/0.12</code>) vs <code>#17</code> (<code>0.17/0.10</code>) proved small Public dips are often pure noise.</p>
+                        </div>
+                        <div class="box bad" style="flex: 0.9; justify-content: center;">
+                            <div class="box-tag">SELECTION LESSON</div>
+                            <h3 data-editable>0.13 Official vs 0.20 Unselected</h3>
+                            <p data-editable>Picking peak Public (<code>#11</code> + auto-pick <code>#25</code>) left our clean <code>T=0.1</code> <strong>0.20 Private</strong> run on the bench.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 04: THE 1-CHARACTER BREAKTHROUGH
+         =========================================== -->
+    <section class="slide" data-phase="1" data-title="The 1-Character Proof (#13 vs #11/#17)">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">04 · The Breakthrough</span>
+                    <span class="slide-meta">Forensic Byte-Level Archive Diff</span>
+                </div>
+                <h2 class="slide-title" data-editable>One character change lifted Private LB by +0.090</h2>
+                <p class="takeaway" data-editable>
+                    Diffing archived <code>#13</code> against <code>#11</code>/<code>#17</code> proved all 4 files were byte-for-byte identical except lowering <span class="term" data-term="temperature">temperature</span> from <code>0.2</code> to <code>0.1</code>.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-2" style="flex: 1; align-items: stretch;">
+                    <div class="box hero-accent reveal d2" style="justify-content: space-between;">
+                        <div>
+                            <div class="mono muted-in-hero" style="font-size: clamp(0.62rem, 0.82vw, 0.74rem);">CLEANEST CONTROLLED A/B TEST</div>
+                            <div class="big-num" style="margin-top: 0.4rem;" data-editable>+0.090 Private</div>
+                            <p style="margin-top: 0.45rem;" data-editable>Two identical <code>T=0.2</code> runs (<code>#11</code> + <code>#17</code>) averaged <strong>0.110 Private</strong>. Flipping one digit to <code>T=0.1</code> hit <strong>0.200 Private</strong> while holding <strong>0.17 Public</strong>.</p>
+                        </div>
+                        <div class="code-card" style="background: rgba(10,12,18,0.82);"><span class="c"># configs/sampling.yaml (SOLE diff in 7,895 B)</span>
+<span class="diff-del">- temperature: 0.2   # #11 (0.20/0.12) &amp; #17 (0.17/0.10)</span>
+<span class="diff-add">+ temperature: 0.1   # #13 (0.17/0.20) · #1 Dual-Split</span>
+  top_p: 0.95  |  top_k: 40  |  seed: 42</div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: clamp(0.55rem, 1.2vh, 0.9rem);">
+                        <div class="box good reveal d3">
+                            <div class="box-tag">SHA-256 BYTE PARITY (#13 VS #11)</div>
+                            <ul class="clean-list good-list">
+                                <li data-editable><code>agent.yaml</code> (<strong>474 B</strong>) — 100% identical</li>
+                                <li data-editable><code>eval_config.yaml</code> (<strong>94 B</strong>) — 100% identical</li>
+                                <li data-editable><code>prompts/system.md</code> (<strong>6,753 B</strong>) — 100% identical</li>
+                                <li data-editable><code>configs/sampling.yaml</code> (<strong>574 B</strong>) — <strong>1 digit changed</strong></li>
+                            </ul>
+                        </div>
+                        <div class="box reveal d4" style="flex: 1; justify-content: center;">
+                            <div class="box-tag">WHY IT WORKED (PLAIN ENGLISH)</div>
+                            <ul class="clean-list">
+                                <li data-editable><strong>Exact code copying:</strong> <code>edit_file</code> fails if even one space or indent differs — <code>T=0.1</code> stops careless token drift.</li>
+                                <li data-editable><strong>Unadapted base model only:</strong> Unlike off-policy <span class="term" data-term="lora">LoRA</span> (which looped at low <code>T</code>), native 31B-QAT stayed clean.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 05: DUAL-SPLIT CHAMPIONS TABLE
+         =========================================== -->
+    <section class="slide" data-phase="1" data-title="Dual-Split Champions Leaderboard">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">05 · Dual-Split Ranking</span>
+                    <span class="slide-meta">Ranked by Floor min(Pub, Priv) &amp; Harmonic Mean</span>
+                </div>
+                <h2 class="slide-title" data-editable>Only two submissions scored ≥ 0.15 on both splits</h2>
+                <p class="takeaway" data-editable>
+                    Every single one of our <strong>4 runs reaching ≥ 0.17 Private</strong> (<code>#13</code>, <code>#22</code>, <code>#09</code>, <code>#19</code>) shared the exact same minimalist single-agent core.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="box reveal d2" style="padding: clamp(0.45rem, 1vw, 0.85rem);">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th class="num">Rank</th>
+                                <th>Submission</th>
+                                <th class="num">Public</th>
+                                <th class="num">Private</th>
+                                <th class="num">Floor</th>
+                                <th class="num">H-Mean</th>
+                                <th>Why It Held Up on Both Splits</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="champ">
+                                <td class="num">1</td>
+                                <td class="mono">#13 (58112638)</td>
+                                <td class="num">0.17</td>
+                                <td class="num c-good">0.20</td>
+                                <td class="num c-accent">0.17</td>
+                                <td class="num">0.184</td>
+                                <td data-editable>Exact <code>#11</code> + <strong><code>temperature: 0.1</code></strong> (<code>8192/4096</code>, <code>28c/8m/40t</code>, 0 skills/LoRA)</td>
+                            </tr>
+                            <tr>
+                                <td class="num">2</td>
+                                <td class="mono">#22 (58458707)</td>
+                                <td class="num">0.15</td>
+                                <td class="num c-good">0.17</td>
+                                <td class="num c-good">0.15</td>
+                                <td class="num">0.159</td>
+                                <td data-editable>Single-agent core + <code>top_k: 50</code> + <code>v3</code> prompt (repro-first, <code>&lt;120s</code> guard)</td>
+                            </tr>
+                            <tr>
+                                <td class="num">3</td>
+                                <td class="mono">#25 (58634355)</td>
+                                <td class="num">0.18</td>
+                                <td class="num">0.13</td>
+                                <td class="num">0.13</td>
+                                <td class="num">0.151</td>
+                                <td data-editable><code>T=1.0/k=64</code> solver + <code>T=0.1</code> <code>patch_reviewer</code> <span class="term" data-term="subagents">AgentTool</span> (Auto-Pick #2)</td>
+                            </tr>
+                            <tr>
+                                <td class="num">4t</td>
+                                <td class="mono">#09 (57984552)</td>
+                                <td class="num">0.13</td>
+                                <td class="num c-good">0.17</td>
+                                <td class="num">0.13</td>
+                                <td class="num">0.147</td>
+                                <td data-editable>Isolated <code>eval_config</code> upgrade from <code>#08</code>: <strong><code>timeout_seconds: 60</code></strong> + <code>28c/8m/40t</code></td>
+                            </tr>
+                            <tr>
+                                <td class="num">4t</td>
+                                <td class="mono">#19 (58334746)</td>
+                                <td class="num">0.13</td>
+                                <td class="num c-good">0.17</td>
+                                <td class="num">0.13</td>
+                                <td class="num">0.147</td>
+                                <td data-editable><strong><code>max_output_tokens: 12288</code></strong> (<code>tb=4096</code>) + <code>python3</code> edit fallback + 1-line thoughts</td>
+                            </tr>
+                            <tr>
+                                <td class="num">4t</td>
+                                <td class="mono">#18 / #26</td>
+                                <td class="num">0.17</td>
+                                <td class="num">0.13</td>
+                                <td class="num">0.13</td>
+                                <td class="num">0.147</td>
+                                <td data-editable><code>#18</code>: 1-line <code>Target|Finding|Next</code> (<code>28c/8m/40t</code>) · <code>#26</code>: <code>slot1_v4</code> (<code>5120/3072</code>)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="cols-2 reveal d3">
+                    <div class="box good">
+                        <div class="box-tag">SHARED DNA OF ALL 4 RUNS ≥ 0.17 PRIVATE</div>
+                        <p data-editable>Single root <code>swe_agent</code> · all <strong>9 native tools</strong> · <strong>0</strong> skills/sub-agents/LoRA · <code>28c/8m/40t</code> · <code>include_thoughts: true</code> · <code>max_out ≥ 8192</code>.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">PUBLIC SPIKES THAT SHOOK DOWN</div>
+                        <p data-editable><code>#11</code> (<code>0.20 → 0.12</code>, floor <code>0.12</code>) · <code>#17</code> (<code>0.17 → 0.10</code>, floor <code>0.10</code>) · <code>#30</code> Finalist C (<code>0.17 → 0.12</code>, floor <code>0.12</code>).</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 06: CATEGORY LEADERBOARD
+         =========================================== -->
+    <section class="slide" data-phase="1" data-title="Simplicity Beat Every Complex Add-On">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">06 · Architecture Comparison</span>
+                    <span class="slide-meta">10 Architecture Categories (24 Runs · Excl. 5 Early Baselines)</span>
+                </div>
+                <h2 class="slide-title" data-editable>Simplicity beat every complex add-on</h2>
+                <p class="takeaway" data-editable>
+                    Combined mean <code>(Public + Private) / 2</code> across architecture families. Every extra layer — skills, LoRA, extra turns, hotspot maps, multi-agent — dragged down generalization.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="box reveal d2" style="padding: clamp(0.85rem, 1.6vw, 1.35rem);">
+                    <div class="bar-chart">
+                        <div class="bar-row">
+                            <span class="bar-label">Clean 28c/8m/40t Core (n=8)</span>
+                            <div class="bar-track"><div class="bar-fill win" style="width: 96%;"></div></div>
+                            <span class="bar-val c-accent" style="font-weight: 700;">0.154 (0.20 max)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">AgentTool Reviewer / Pass@2 (n=2)</span>
+                            <div class="bar-track"><div class="bar-fill" style="width: 94%;"></div></div>
+                            <span class="bar-val">0.150 (0.13 max)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">Budget / Tool Ablations (n=3)</span>
+                            <div class="bar-track"><div class="bar-fill" style="width: 90%;"></div></div>
+                            <span class="bar-val">0.143 (0.13 max)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">Single-Agent tb=2048 (n=2)</span>
+                            <div class="bar-track"><div class="bar-fill" style="width: 86%;"></div></div>
+                            <span class="bar-val">0.138 (0.13 max)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">ADK Skills · swe-toolkit (n=2)</span>
+                            <div class="bar-track"><div class="bar-fill bad" style="width: 80%;"></div></div>
+                            <span class="bar-val c-bad">0.128 (0.13 max)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">Repo-Overfit Hotspot Map (n=1)</span>
+                            <div class="bar-track"><div class="bar-fill bad" style="width: 78%;"></div></div>
+                            <span class="bar-val c-bad">0.125 (0.10 Priv)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">max_turns &gt; 40 · 54–60t (n=3)</span>
+                            <div class="bar-track"><div class="bar-fill bad" style="width: 71%;"></div></div>
+                            <span class="bar-val c-bad">0.113 (0.13 max)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">Off-Policy SFT LoRA (n=1)</span>
+                            <div class="bar-track"><div class="bar-fill bad" style="width: 69%;"></div></div>
+                            <span class="bar-val c-bad">0.110 (0.10 Priv)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">include_thoughts = false (n=1)</span>
+                            <div class="bar-track"><div class="bar-fill bad" style="width: 62.5%;"></div></div>
+                            <span class="bar-val c-bad">0.100 (0.10 Priv)</span>
+                        </div>
+                        <div class="bar-row">
+                            <span class="bar-label">Multi-Agent Split · #03 (n=1)</span>
+                            <div class="bar-track"><div class="bar-fill bad" style="width: 56%;"></div></div>
+                            <span class="bar-val c-bad">0.090 (0.08 Priv)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 07: SUBMISSION ANATOMY (INTERACTIVE 4-FILE MAP)
+         =========================================== -->
+    <section class="slide" data-phase="2" data-title="Submission Anatomy: 4 Files, 7,895 Bytes">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">07 · Submission Anatomy</span>
+                    <span class="slide-meta">0.0002% of 3 GiB Limit · Click Any File to Inspect or Jump</span>
+                </div>
+                <h2 class="slide-title" data-editable>Inside the winning zip: just 4 files (7,895 bytes)</h2>
+                <p class="takeaway" data-editable>
+                    Click any file below to see how it wires into the <code>swegemma</code> runtime — or click <strong>Open slide →</strong> to jump straight to its detailed breakdown.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-2 reveal d2" style="flex: 1; align-items: stretch;">
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem; justify-content: center;">
+                        <button class="file-tile active" data-file="agent" data-slide-target="7">
+                            <div>
+                                <div class="mono" style="font-weight: 700; color: var(--ink-primary);">1. agent.yaml</div>
+                                <div style="font-size: 0.76rem; color: var(--ink-secondary);">Identity, 31B-QAT base model &amp; 9 native tools</div>
+                            </div>
+                            <span class="chip accent">474 B · 6.0%</span>
+                        </button>
+                        <button class="file-tile" data-file="sampling" data-slide-target="8">
+                            <div>
+                                <div class="mono" style="font-weight: 700; color: var(--ink-primary);">2. configs/sampling.yaml</div>
+                                <div style="font-size: 0.76rem; color: var(--ink-secondary);">Decoding (T=0.1), 8192 output &amp; 4096 thinking</div>
+                            </div>
+                            <span class="chip">574 B · 7.3%</span>
+                        </button>
+                        <button class="file-tile" data-file="eval" data-slide-target="9">
+                            <div>
+                                <div class="mono" style="font-weight: 700; color: var(--ink-primary);">3. eval_config.yaml</div>
+                                <div style="font-size: 0.76rem; color: var(--ink-secondary);">Hard loop limits: 28 calls · 8 min · 40 turns</div>
+                            </div>
+                            <span class="chip">94 B · 1.2%</span>
+                        </button>
+                        <button class="file-tile" data-file="prompt" data-slide-target="10">
+                            <div>
+                                <div class="mono" style="font-weight: 700; color: var(--ink-primary);">4. prompts/system.md</div>
+                                <div style="font-size: 0.76rem; color: var(--ink-secondary);">5-zone instructions &amp; 5-step SWE trajectory</div>
+                            </div>
+                            <span class="chip accent">6,753 B · 85.5%</span>
+                        </button>
+                    </div>
+
+                    <div class="box accent" id="filePreviewBox" style="justify-content: space-between;">
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <div class="box-tag" id="fpTag">FILE 1 OF 4 · ENTRY POINT</div>
+                            <h3 id="fpTitle">agent.yaml — Closed Registry Wiring</h3>
+                            <p id="fpDesc">Compiled first by <code>adk-submission</code>. Declares one root <code>swe_agent</code> on <code>gemma-4-31b-it-qat-w4a16-ct</code>, pulls in the prompt and sampling config via <code>!include</code>, and enables all 9 native built-in tools.</p>
+                            <div class="chip-row" id="fpChips">
+                                <span class="chip good">4/4 of ≥0.17 Priv runs</span>
+                                <span class="chip">0 sub-agents</span>
+                                <span class="chip">0 skills</span>
+                                <span class="chip">0 LoRA</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--accent-border); padding-top: 0.7rem;">
+                            <span class="mono" style="font-size: 0.72rem; color: var(--ink-secondary);">Omitted: sub_agents · skills · adapters</span>
+                            <button class="ux-btn active" id="fpJumpBtn" data-jump="7">Inspect Slide 08 →</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Byte Share Bar -->
+                <div class="seg-bar reveal d3">
+                    <div class="seg" style="width: 85.5%; background: var(--accent); color: #ffffff;">prompts/system.md · 6,753 B (85.5%)</div>
+                    <div class="seg" style="width: 7.3%; background: #0EA5E9; color: #ffffff;">7.3%</div>
+                    <div class="seg" style="width: 6.0%; background: #64748B; color: #ffffff;">6%</div>
+                    <div class="seg" style="width: 1.2%; background: var(--good); color: #ffffff;"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 08: FILE 1 — AGENT.YAML
+         =========================================== -->
+    <section class="slide" data-phase="2" data-title="File 1: agent.yaml &amp; 9 Native Tools">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">08 · File 1 of 4</span>
+                    <span class="slide-meta">agent.yaml · 474 Bytes · Single Base Model Rule</span>
+                </div>
+                <h2 class="slide-title" data-editable>One root agent + all 9 native tools</h2>
+                <p class="takeaway" data-editable>
+                    Keeping Turn-1 context lean (<code>4,356</code> tokens) delays <span class="term" data-term="compaction">compaction</span>, while preserving all 3 code-graph tools protects terse tasks where text search misses.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-2-right" style="flex: 1; align-items: stretch;">
+                    <div class="box reveal d2" style="justify-content: center;">
+                        <div class="box-tag">CHAMPION AGENT.YAML (KEY FIELDS · 15 LINES TOTAL)</div>
+                        <div class="code-card"><span class="k">name</span>: <span class="v">swe_agent</span>
+<span class="k">model</span>: <span class="g">gemma-4-31b-it-qat-w4a16-ct</span>
+<span class="k">instruction</span>: <span class="v">!include prompts/system.md</span>
+<span class="k">tools</span>:
+  - run_command        <span class="c"># bash (≤5k stdout)</span>
+  - read_file          <span class="c"># 1-indexed, ≤150 lines</span>
+  - edit_file          <span class="c"># surgical old→new</span>
+  - write_file         <span class="c"># /workspace only</span>
+  - get_status         <span class="c"># free budget query</span>
+  - submit_patch       <span class="c"># free, root-only</span>
+  - get_code_neighbors <span class="c"># callers / callees</span>
+  - search_similar_code<span class="c"># semantic graph</span>
+  - get_code_subgraph  <span class="c"># call subgraph</span>
+<span class="k">generate_content_config</span>: <span class="v">!include configs/sampling.yaml</span></div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: clamp(0.5rem, 1vh, 0.8rem);">
+                        <div class="box accent reveal d2">
+                            <div class="box-tag">FILE OPS (3) + EXECUTION (3)</div>
+                            <p data-editable><strong>Native C speed:</strong> Running <code>grep -rn</code> &amp; <code>pytest</code> via <span class="term" data-term="tools">run_command</span> finishes in <code>0.05s</code> — avoiding skill timeouts and <code>+550–670</code> Turn-1 token bloat.</p>
+                        </div>
+                        <div class="box reveal d3">
+                            <div class="box-tag">CODE GRAPH FALLBACK (3)</div>
+                            <p data-editable>Pruning <code>search_similar_code</code> + <code>get_code_subgraph</code> (<code>#16</code>) dropped scores to <strong>0.15 / 0.13</strong> whenever lexical grep returned nothing.</p>
+                        </div>
+                        <div class="box good reveal d4">
+                            <div class="box-tag">MEMORY EFFICIENCY ON 4× L4</div>
+                            <p data-editable><span class="term" data-term="quantization">31B-QAT (W4A16)</span> takes only ~16–18 GB across 4 GPUs, leaving <strong>~68 GB</strong> for <span class="term" data-term="vllm">KV cache</span> and zero multi-agent handoff waste.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 09: FILE 2 — SAMPLING.YAML
+         =========================================== -->
+    <section class="slide" data-phase="2" data-title="File 2: sampling.yaml &amp; 32k Context Budget">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">09 · File 2 of 4</span>
+                    <span class="slide-meta">configs/sampling.yaml · 574 Bytes</span>
+                </div>
+                <h2 class="slide-title" data-editable>How sampling.yaml partitions the 32,768-token window</h2>
+                <p class="takeaway" data-editable>
+                    The two largest single-variable wins of the entire competition lived in this 16-line file: <strong><code>include_thoughts: true</code></strong> (<code>+0.085</code> mean) and <strong><code>temperature: 0.1</code></strong> (<code>+0.090</code> Priv).
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="box reveal d2" style="gap: 0.65rem;">
+                    <div class="box-tag">EXACT PROPORTIONAL SPLIT OF vLLM's 32,768-TOKEN WINDOW</div>
+                    <div class="seg-bar">
+                        <div class="seg" style="width: 13.3%; background: #475569; color: #ffffff;">Turn-1 (4.4k)</div>
+                        <div class="seg" style="width: 30.5%; background: #CBD5E1; color: #1E293B; border-right: 2px dashed var(--warn);">History → Compacts @ 14,336</div>
+                        <div class="seg" style="width: 31.2%; background: #E2E8F0; color: #334155;">Prompt Headroom (≤ 24,576)</div>
+                        <div class="seg" style="width: 12.5%; background: var(--accent); color: #ffffff;">Think 4k</div>
+                        <div class="seg" style="width: 12.5%; background: var(--good); color: #ffffff;">Edit 4k</div>
+                    </div>
+                    <div class="chip-row">
+                        <span class="chip accent">temperature: 0.1</span>
+                        <span class="chip"><span class="term" data-term="sampling">top_p: 0.95 · top_k: 40</span></span>
+                        <span class="chip">seed: 42</span>
+                        <span class="chip good">max_output_tokens: 8192 (or 12288)</span>
+                        <span class="chip accent">thinking_budget: 4096</span>
+                        <span class="chip accent">include_thoughts: true</span>
+                    </div>
+                </div>
+
+                <div class="cols-3 reveal d3">
+                    <div class="box accent">
+                        <div class="box-tag">LEVER #1 · +0.085 MEAN</div>
+                        <h3 data-editable><span class="term" data-term="thinking">include_thoughts: true</span></h3>
+                        <p data-editable><code>#13</code> (<code>true</code>: <strong>0.17 / 0.20</strong>) vs <code>#24</code> (<code>false</code>: <strong>0.10 / 0.10</strong>). Keeps active debugging hypotheses alive across tool calls.</p>
+                    </div>
+                    <div class="box accent">
+                        <div class="box-tag">LEVER #2 · +0.090 PRIV</div>
+                        <h3 data-editable><span class="term" data-term="temperature">temperature: 0.1</span></h3>
+                        <p data-editable>Pure 1-char lift over <code>#11</code>/<code>#17</code> (<code>T=0.2</code> avg <code>0.110</code> Priv). Also omit <code>thinking_level</code> on vLLM <code>/v1</code> per harness spec.</p>
+                    </div>
+                    <div class="box good">
+                        <div class="box-tag">LEVER #3 · ZERO TRUNCATION</div>
+                        <h3 data-editable>8,192 → 12,288 Output</h3>
+                        <p data-editable>Both <code>≥0.15</code> dual-split runs used <code>8192/4096</code>; raising to <code>12288/4096</code> (<code>#19</code>: <strong>0.17 Priv</strong>) ended mid-JSON edit cutoffs.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 10: FILE 3 — EVAL_CONFIG.YAML
+         =========================================== -->
+    <section class="slide" data-phase="2" data-title="File 3: eval_config.yaml &amp; Budget Envelope">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">10 · File 3 of 4</span>
+                    <span class="slide-meta">eval_config.yaml · 94 Bytes · 4 Operational Guardrails</span>
+                </div>
+                <h2 class="slide-title" data-editable>The exact budget envelope: 28 calls · 8 min · 40 turns</h2>
+                <p class="takeaway" data-editable>
+                    Container bootstrap time is excluded — these 4 numbers strictly control the active agent loop, warning triggers, and hung-command protection.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-4 reveal d2">
+                    <div class="box accent">
+                        <div class="box-tag">max_tool_calls</div>
+                        <div class="big-num c-accent" data-editable>28</div>
+                        <p data-editable>Fires <code>budget_warning</code> at Call <strong>18</strong> (10 left). Used by <strong>4/4</strong> of <code>≥ 0.17</code> Private runs.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">max_time_minutes</div>
+                        <div class="big-num" data-editable>8m</div>
+                        <p data-editable>Survives 2-vCPU Docker <code>pytest</code>. Cutting to <code>5m</code> (<code>#08</code>, <code>#29</code>) starved edits (<code>0.10–0.12</code> Priv).</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">max_turns</div>
+                        <div class="big-num" data-editable>40</div>
+                        <p data-editable>Clean <code>+12</code> turn buffer over 28 calls. Raising to <code>54–60</code> (<code>#20</code>, <code>#21</code>, <code>#23</code>) regressed <strong>3/3 times</strong>.</p>
+                    </div>
+                    <div class="box good">
+                        <div class="box-tag">timeout_seconds</div>
+                        <div class="big-num c-good" data-editable>60s</div>
+                        <p data-editable><code>#13</code> used <code>240s</code>, but upgrading <code>#08 → #09</code> to <strong><code>60s</code></strong> jumped Private <strong>+0.05</strong> (<code>0.12 → 0.17</code>) by killing hung tests.</p>
+                    </div>
+                </div>
+
+                <div class="box reveal d3" style="gap: 0.6rem;">
+                    <div class="box-tag">HOW A SINGLE TASK FLOWS THROUGH THE BUDGET</div>
+                    <div class="cols-5">
+                        <div class="step-box">
+                            <span class="box-tag c-accent">Calls 1–4</span>
+                            <h4>Localize</h4>
+                            <p>C <code>grep -rn</code> + <code>tests/</code> + <code>HEAD~1</code></p>
+                        </div>
+                        <div class="step-box">
+                            <span class="box-tag c-accent">Calls 5–10</span>
+                            <h4>First Edit</h4>
+                            <p>Re-read &amp; surgical <code>edit_file</code></p>
+                        </div>
+                        <div class="step-box" style="border-top-color: var(--warn);">
+                            <span class="box-tag c-warn">Turn 15 / 14k tok</span>
+                            <h4>Compaction</h4>
+                            <p>ADK retains 5 events (~24–45s)</p>
+                        </div>
+                        <div class="step-box" style="border-top-color: var(--bad);">
+                            <span class="box-tag c-bad">Call 18 / 28</span>
+                            <h4>Warning</h4>
+                            <p>Stop exploring; patch &amp; verify</p>
+                        </div>
+                        <div class="step-box" style="border-top-color: var(--good);">
+                            <span class="box-tag c-good">End / Limit</span>
+                            <h4>Submit</h4>
+                            <p><code>submit_patch()</code> or auto-diff</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 11: FILE 4 — INTERACTIVE PROMPT EXPLORER
+         =========================================== -->
+    <section class="slide" data-phase="2" data-title="File 4: prompts/system.md (Interactive 5-Zone Explorer)">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">11 · File 4 of 4 · Interactive Explorer</span>
+                    <span class="slide-meta">prompts/system.md · 85 Lines · 6,753 Bytes</span>
+                </div>
+                <h2 class="slide-title" data-editable>Inside prompts/system.md: 5 functional zones</h2>
+                <p class="takeaway" data-editable>
+                    Click any zone in the bar or cards below to inspect its exact line numbers, byte budget, purpose, and real rules from <code>submission/prompts/system.md</code>.
+                </p>
+            </div>
+            <div class="slide-body">
+                <!-- Interactive Exact Proportional Byte Bar -->
+                <div class="seg-bar reveal d2" id="zoneSegBar">
+                    <div class="seg clickable" data-zone="0" style="width: 9.4%; background: #0EA5E9; color: #ffffff;">Z1 · 9.4%</div>
+                    <div class="seg clickable" data-zone="1" style="width: 5.7%; background: #7C3AED; color: #ffffff;">Z2</div>
+                    <div class="seg clickable" data-zone="2" style="width: 25.4%; background: #D97706; color: #ffffff;">Z3: 9 Tool Sigs · 25.4%</div>
+                    <div class="seg clickable" data-zone="3" style="width: 55.1%; background: var(--accent); color: #ffffff;">Z4: The 5-Step Trajectory · 3,723 B (55.1%)</div>
+                    <div class="seg clickable" data-zone="4" style="width: 4.4%; background: var(--good); color: #ffffff;">Z5</div>
+                </div>
+
+                <!-- Interactive 5 Zone Selector Tabs -->
+                <div class="zone-tabs reveal d2" id="zoneTabs">
+                    <button class="zone-tab" data-zone="0">
+                        <span class="box-tag" style="color: #0284C7;">Z1 · L01–09</span>
+                        <strong style="font-size: 0.8rem;">Persona &amp; Pace</strong>
+                        <span class="mono" style="font-size: 0.68rem; color: var(--ink-muted);">636 B · 9.4%</span>
+                    </button>
+                    <button class="zone-tab" data-zone="1">
+                        <span class="box-tag" style="color: var(--purple);">Z2 · L10–16</span>
+                        <strong style="font-size: 0.8rem;">Tool Protocol</strong>
+                        <span class="mono" style="font-size: 0.68rem; color: var(--ink-muted);">383 B · 5.7%</span>
+                    </button>
+                    <button class="zone-tab" data-zone="2">
+                        <span class="box-tag c-warn">Z3 · L17–37</span>
+                        <strong style="font-size: 0.8rem;">Tool Signatures</strong>
+                        <span class="mono" style="font-size: 0.68rem; color: var(--ink-muted);">1,716 B · 25.4%</span>
+                    </button>
+                    <button class="zone-tab active" data-zone="3">
+                        <span class="box-tag c-accent">Z4 · L38–82</span>
+                        <strong style="font-size: 0.8rem;">5-Step Workflow</strong>
+                        <span class="mono" style="font-size: 0.68rem; color: var(--ink-muted);">3,723 B · 55.1%</span>
+                    </button>
+                    <button class="zone-tab" data-zone="4">
+                        <span class="box-tag c-good">Z5 · L83–85</span>
+                        <strong style="font-size: 0.8rem;">Budget Rules</strong>
+                        <span class="mono" style="font-size: 0.68rem; color: var(--ink-muted);">295 B · 4.4%</span>
+                    </button>
+                </div>
+
+                <!-- Live Zone Inspector Panel -->
+                <div class="cols-2 reveal d3" style="flex: 1; align-items: stretch;">
+                    <div class="box accent" style="justify-content: center;">
+                        <div class="box-tag" id="ziMeta">ZONE 4 · LINES 38–82 · 3,723 BYTES (55.1%)</div>
+                        <h3 id="ziTitle">The 5-Step SWE Trajectory (Core Engine)</h3>
+                        <p id="ziWhy">Over half the prompt teaches one disciplined loop: Understand terse tasks via <code>tests/</code> &amp; <code>HEAD~1</code> → Lexical-first <code>grep -rn</code> → Root-cause &amp; anti-tamper guardrails → Surgical <code>edit_file</code> → Targeted <code>pytest</code> &amp; <code>submit_patch()</code>.</p>
+                    </div>
+                    <div class="box" style="justify-content: center;">
+                        <div class="box-tag">KEY EXCERPT FROM CHAMPION SYSTEM.MD</div>
+                        <div class="code-card" id="ziCode" style="flex: 1;">### Step 2: Localization — Lexical First
+1. grep -rn --include='*.py' '&lt;identifier&gt;' . | head -50
+2. grep -rn -C 3 --include='*.py' '&lt;substring&gt;' . | head -80
+3. git log --name-only --pretty=format: -10 HEAD~1 | sort -u
+4. Code graph fallback: search_similar_code / get_code_neighbors</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 12: ZONE 4 DEEP DIVE + CAUGHT BUGS
+         =========================================== -->
+    <section class="slide" data-phase="2" data-title="The 5-Step Trajectory &amp; Caught Prompt Bugs">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">12 · Inside Zone 4 (L38–L82)</span>
+                    <span class="slide-meta">45 Lines · What Worked + 2 Caught Bugs to Fix Next</span>
+                </div>
+                <h2 class="slide-title" data-editable>How the agent solves a bug — and 2 subtle bugs we caught</h2>
+                <p class="takeaway" data-editable>
+                    Even our winning <code>#13</code> prompt wasn't spotless: post-hoc local runs caught 2 prompt lines that wasted turns and can be fixed cleanly in future builds.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-5 reveal d2">
+                    <div class="step-box">
+                        <span class="box-tag c-accent">Step 1 · L40–44</span>
+                        <h4>Understand</h4>
+                        <p data-editable>Extract symbols; check <code>tests/</code> &amp; <code>HEAD~1</code> on terse tasks (670 B).</p>
+                    </div>
+                    <div class="step-box">
+                        <span class="box-tag c-accent">Step 2 · L45–55</span>
+                        <h4>Lexical First</h4>
+                        <p data-editable>Fast <code>grep -rn</code> (0.05s) → <code>-C 3</code> → <code>git log</code> → graph fallback (763 B).</p>
+                    </div>
+                    <div class="step-box">
+                        <span class="box-tag c-accent">Step 3 · L56–64</span>
+                        <h4>Root Cause</h4>
+                        <p data-editable>Check callers/wrappers; ban test edits &amp; scratch files (1,068 B).</p>
+                    </div>
+                    <div class="step-box">
+                        <span class="box-tag c-accent">Step 4 · L65–70</span>
+                        <h4>Surgical Edit</h4>
+                        <p data-editable>Re-read exact lines, unique <code>edit_file</code> context, keep types (403 B).</p>
+                    </div>
+                    <div class="step-box" style="border-top-color: var(--good);">
+                        <span class="box-tag c-good">Step 5 · L71–82</span>
+                        <h4>Verify &amp; Ship</h4>
+                        <p data-editable>Targeted <code>pytest</code> → inline repro → <code>git diff</code> → <code>submit_patch()</code> (793 B).</p>
+                    </div>
+                </div>
+
+                <div class="cols-2 reveal d3">
+                    <div class="box good">
+                        <div class="box-tag">PROVEN PROMPT WINS TO KEEP</div>
+                        <ul class="clean-list good-list">
+                            <li data-editable><strong>Zero repo hotspot maps:</strong> Hardcoding Public repo paths (<code>#12</code>) crashed Private to <strong>0.10</strong>; generic grep held <strong>0.20</strong>.</li>
+                            <li data-editable><strong>Add 1-strike <code>python3</code> edit fallback (<code>#19</code>: 0.17 Priv):</strong> Escapes <code>edit_file</code> retry loops via <code>run_command</code>.</li>
+                        </ul>
+                    </div>
+                    <div class="box bad">
+                        <div class="box-tag">2 CAUGHT BUGS STILL INSIDE #13 (FIX NEXT TIME)</div>
+                        <ul class="clean-list bad-list">
+                            <li data-editable><strong>Delete <code>/tmp/repro.py</code> (L63 &amp; L74):</strong> Triggered <strong>10</strong> <code>write_file</code> path-traversal crashes on <code>fresh_12</code>; removing it cut <code>wf_err 10→0</code> (hardened prompt cut avg time <code>33–44s/task</code>).</li>
+                            <li data-editable><strong>Strip <code>docs_src/</code> &amp; <code>OpenAPI</code> (L42 &amp; L58):</strong> Remove incidental FastAPI mentions for strict 100% repo neutrality.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 13: FORENSIC AUTOPSY — WHAT FAILED
+         =========================================== -->
+    <section class="slide" data-phase="3" data-title="Forensic Autopsy: Why Complex Bets Failed">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">13 · Forensic Post-Mortem</span>
+                    <span class="slide-meta">Root Causes Verified on 4× L4 &amp; Live LB</span>
+                </div>
+                <h2 class="slide-title" data-editable>Why three promising complex bets failed</h2>
+                <p class="takeaway" data-editable>
+                    Every failure had a concrete mechanical root cause — not bad luck. Diagnosing these saved us from repeating them in future agent systems.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-3 reveal d2" style="flex: 1; align-items: stretch;">
+                    <div class="box bad" style="justify-content: space-between;">
+                        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                            <div class="box-tag">1 · ADK SKILLS (#27 &amp; #28)</div>
+                            <h3 data-editable>Alphabetical Timeout Bug</h3>
+                            <span class="chip bad">0.13 Pub · 0.12–0.13 Priv</span>
+                            <p data-editable><code>locate.py</code> walked folders strictly alphabetically with a <code>2.4s/2.7s</code> deadline. Inside 2-vCPU Docker it timed out inside <code>a*..c*</code>, missing <code>d*..z*</code> and <code>tests/</code>.</p>
+                        </div>
+                        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); border-top: 1px solid var(--bad-border); padding-top: 0.5rem;">Also added +550–670 Turn-1 tokens vs 0.05s grep</div>
+                    </div>
+
+                    <div class="box bad" style="justify-content: space-between;">
+                        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                            <div class="box-tag">2 · OFF-POLICY LoRA (#29)</div>
+                            <h3 data-editable>Greedy Repetition Collapse</h3>
+                            <span class="chip bad">0.12 Pub · 0.10 Priv</span>
+                            <p data-editable><code>Nemotron</code> <span class="term" data-term="lora">SFT</span> trained in <code>bf16</code> and bolted onto W4A16 caused <strong>10 infinite thought loops</strong> (<code>25.8m</code> burned) at <code>T=0.2</code>. Scaling LoRA down improved scores monotonically:</p>
+                        </div>
+                        <div class="mono c-bad" style="font-size: 0.72rem; font-weight: 600; border-top: 1px solid var(--bad-border); padding-top: 0.5rem;">1.0×: 1/12 &lt; 0.5×: 2/12 &lt; 0.0× Base: 3/12 (5/12 Docker)</div>
+                    </div>
+
+                    <div class="box bad" style="justify-content: space-between;">
+                        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                            <div class="box-tag">3 · AGENTTOOL (#25 &amp; #30)</div>
+                            <h3 data-editable>Same-Model Rubber-Stamp</h3>
+                            <span class="chip bad">0.17–0.18 → 0.12–0.13 Priv</span>
+                            <p data-editable><code>patch_reviewer</code> (<code>#25</code>) rubber-stamped <strong>8/8</strong> patches (<code>VERDICT: PASS</code>) while burning <code>23.2%</code> of runtime. Conditional <code>fresh_debugger</code> (<code>#30</code>) fired <strong>0/12</strong> times.</p>
+                        </div>
+                        <div class="mono" style="font-size: 0.72rem; color: var(--ink-muted); border-top: 1px solid var(--bad-border); padding-top: 0.5rem;">Self-review by the same 31B model added cost, not recall</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 14: GOLDEN BLUEPRINT (+ 1-CLICK COPY)
+         =========================================== -->
+    <section class="slide" data-phase="3" data-title="Golden Reusable Blueprint &amp; 4 Rules">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">14 · Golden Reusable Blueprint</span>
+                    <span class="slide-meta">Synthesis of #13 + #09 + #19 + fresh_12</span>
+                </div>
+                <h2 class="slide-title" data-editable>Start here for your next Gemma 4 coding agent</h2>
+                <p class="takeaway" data-editable>
+                    Freeze this clean foundation first, then only accept features that beat it head-to-head on multi-repo blind tests.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-2" style="flex: 1; align-items: stretch;">
+                    <div class="box accent reveal d2" style="justify-content: space-between;">
+                        <div class="box-tag">COPYABLE STARTING CONFIG (4 FILES · 0 BLOAT)</div>
+                        <div class="code-card" id="blueprintCode" style="flex: 1;"><button class="copy-btn" id="copyYamlBtn">Copy YAML</button><span class="c"># agent.yaml: 1 root swe_agent, 9 native tools, 0 skills/LoRA</span>
+<span class="k">model</span>: <span class="g">gemma-4-31b-it-qat-w4a16-ct</span>
+
+<span class="c"># configs/sampling.yaml (#13: 0.17/0.20 + #19: 12288 option)</span>
+<span class="k">temperature</span>: <span class="g">0.1</span>      <span class="k">top_p</span>: <span class="v">0.95</span>      <span class="k">top_k</span>: <span class="v">40</span>      <span class="k">seed</span>: <span class="v">42</span>
+<span class="k">max_output_tokens</span>: <span class="g">8192</span>   <span class="c"># or 12288 for multi-hunk edits</span>
+<span class="k">thinking_config</span>:
+  <span class="k">thinking_budget</span>: <span class="g">4096</span>
+  <span class="k">include_thoughts</span>: <span class="g">true</span>   <span class="c"># mandatory (+0.085 mean)</span>
+
+<span class="c"># eval_config.yaml (#13 28c/8m/40t + #09 60s hang guard)</span>
+<span class="k">evaluation</span>:
+  <span class="k">timeout_seconds</span>: <span class="g">60</span>   <span class="k">max_tool_calls</span>: <span class="g">28</span>
+  <span class="k">max_time_minutes</span>: <span class="g">8</span>   <span class="k">max_turns</span>: <span class="g">40</span></div>
+                        <div class="mono" style="font-size: 0.72rem; color: var(--accent); font-weight: 600;">Prompt upgrades: ban /tmp/repro.py · 1-strike python3 fallback · 0 repo hints</div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: clamp(0.45rem, 1vh, 0.75rem);">
+                        <div class="box reveal d2">
+                            <div class="box-tag">RULE 1 · ANCHORED PAIRED EVAL</div>
+                            <p data-editable>Always benchmark head-to-head against your live best anchor on <strong>≥ 4 unseen repos</strong> inside 2-vCPU limits — never a weak intermediate baseline.</p>
+                        </div>
+                        <div class="box reveal d3">
+                            <div class="box-tag">RULE 2 · FREEZE AFTER VALIDATION</div>
+                            <p data-editable>Never change <code>max_time_minutes</code>, prompts, or thresholds post-eval without re-running the paired shootout.</p>
+                        </div>
+                        <div class="box reveal d4">
+                            <div class="box-tag">RULE 3 · ON-POLICY DATA ONLY FOR LoRA</div>
+                            <p data-editable>Skip off-policy synthetic traces on quantized bases; invest GPU hours in <strong>on-policy rejection sampling / RLVR</strong> from Gemma 4 itself.</p>
+                        </div>
+                        <div class="box good reveal d4">
+                            <div class="box-tag">RULE 4 · PORTFOLIO-HEDGE FINAL 2 PICKS</div>
+                            <p data-editable>When Public–Private correlation is noisy (<code>r ≈ 0.21</code>), pair <strong>1 peak-Public pick</strong> with <strong>1 cleanest, lowest-temperature (<code>T=0.1</code>) single-agent pick</strong>.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 15: FIRST-TIMER GLOSSARY (PART 1 — LLM CORE)
+         =========================================== -->
+    <section class="slide" data-phase="4" data-title="Glossary Part 1: How LLMs Think &amp; Generate">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">15 · First-Timer Glossary (Part 1 of 2)</span>
+                    <span class="slide-meta">Plain-English Guide · Core LLM Vocabulary</span>
+                </div>
+                <h2 class="slide-title" data-editable>How LLMs read, think, and generate code</h2>
+                <p class="takeaway" data-editable>
+                    New to LLM engineering? These 6 everyday concepts explain every knob inside <code>sampling.yaml</code> and why our choices mattered.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-3 reveal d2" style="flex: 1; align-items: stretch;">
+                    <div class="box">
+                        <div class="box-tag">01 · MEMORY LIMIT</div>
+                        <h3 data-editable>Token &amp; Context Window</h3>
+                        <p data-editable>A <strong>token</strong> is a word piece (~¾ of a word). The <strong>context window</strong> (<code>32,768</code> tokens) is the model's working desk — everything read and written must fit inside it.</p>
+                    </div>
+                    <div class="box accent">
+                        <div class="box-tag">02 · RANDOMNESS DIAL</div>
+                        <h3 data-editable>Temperature (T)</h3>
+                        <p data-editable>Controls how predictable vs creative word choices are. Near <code>0</code> (<code>T=0.1</code>) picks the safest next token — crucial for copying code verbatim without typos.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">03 · CANDIDATE FILTERS</div>
+                        <h3 data-editable>Top-K &amp; Top-P Sampling</h3>
+                        <p data-editable>Safety filters that cut unlikely tokens before sampling: <code>top_k: 40</code> keeps only the 40 best choices; <code>top_p: 0.95</code> keeps the top 95% probability mass.</p>
+                    </div>
+                    <div class="box accent">
+                        <div class="box-tag">04 · PRIVATE SCRATCHPAD</div>
+                        <h3 data-editable>Thinking Budget &amp; Thoughts</h3>
+                        <p data-editable>Hidden reasoning tokens (<code>4,096</code>) where the model plans before acting. Keeping them across turns (<code>include_thoughts: true</code>) boosted our mean score <strong>+0.085</strong>.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">05 · MODEL COMPRESSION</div>
+                        <h3 data-editable>Quantization (W4A16 / QAT)</h3>
+                        <p data-editable>Compressing model weights from 16-bit down to 4-bit numbers (<em>Quantization-Aware Training</em>) so a 31-billion-parameter brain fits on 4× L4 GPUs (~16–18 GB).</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">06 · FAST SERVING</div>
+                        <h3 data-editable>vLLM &amp; KV Cache</h3>
+                        <p data-editable><strong>vLLM</strong> serves the model locally at high speed. The <strong>KV cache</strong> (~68 GB VRAM here) saves math from earlier tokens so the prompt isn't recomputed every turn.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===========================================
+         SLIDE 16: FIRST-TIMER GLOSSARY (PART 2 — AGENTS & EVAL)
+         =========================================== -->
+    <section class="slide" data-phase="4" data-title="Glossary Part 2: Agents, LoRA &amp; Evaluation">
+        <div class="slide-inner">
+            <div class="slide-head reveal d1">
+                <div class="eyebrow-row">
+                    <span class="eyebrow">16 · First-Timer Glossary (Part 2 of 2)</span>
+                    <span class="slide-meta">Plain-English Guide · Agents, Training &amp; Scoring</span>
+                </div>
+                <h2 class="slide-title" data-editable>Autonomous agents, fine-tuning, and grading</h2>
+                <p class="takeaway" data-editable>
+                    The 6 agent-engineering terms behind tools, memory compression, fine-tuning failures, and how Kaggle scores hidden repositories.
+                </p>
+            </div>
+            <div class="slide-body">
+                <div class="cols-3 reveal d2" style="flex: 1; align-items: stretch;">
+                    <div class="box accent">
+                        <div class="box-tag">07 · HANDS OF THE MODEL</div>
+                        <h3 data-editable>Tool Calling &amp; Native Tools</h3>
+                        <p data-editable>Structured JSON actions (like <code>read_file</code>, <code>edit_file</code>, <code>run_command</code>) letting an LLM inspect files, patch code, and run tests inside a sandbox.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">08 · AUTO-SUMMARIZATION</div>
+                        <h3 data-editable>Context Compaction</h3>
+                        <p data-editable>When history crosses <code>14,336</code> tokens, the harness automatically compresses older turns (~24–45s pause) so the context window doesn't overflow.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">09 · WEIGHT ADAPTATION</div>
+                        <h3 data-editable>LoRA &amp; Off-Policy SFT</h3>
+                        <p data-editable><strong>LoRA</strong> adds small trainable weight patches; <strong>SFT</strong> teaches by example. <em>Off-policy</em> (copying a different model) caused repetition loops on quantized Gemma 4.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">10 · EXTRA LAYERS</div>
+                        <h3 data-editable>Sub-Agents, AgentTool &amp; Skills</h3>
+                        <p data-editable>Helper mini-agents (reviewer/debugger) or bundled scripts attached to the root agent. Here, one lean agent with native tools beat every multi-layer setup.</p>
+                    </div>
+                    <div class="box accent">
+                        <div class="box-tag">11 · GENERALIZATION GAP</div>
+                        <h3 data-editable>Public vs Private LB &amp; Shakeup</h3>
+                        <p data-editable><strong>Public LB</strong> grades visible repos during the contest; <strong>Private LB</strong> grades hidden repos afterward. Chasing noisy Public spikes (<code>r = +0.21</code>) causes ranking drops.</p>
+                    </div>
+                    <div class="box">
+                        <div class="box-tag">12 · AUTOMATED JUDGE</div>
+                        <h3 data-editable>Harness, Patch &amp; Docker</h3>
+                        <p data-editable>The <strong>harness</strong> (<code>swegemma</code>) runs the agent in an offline Docker box, extracts its <code>git diff</code> patch, strips test edits, and grades it against hidden <code>pytest</code> checks.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /* ===========================================
+           GLOSSARY DATA (POWERS TOOLTIPS & SEARCHABLE DRAWER)
+           =========================================== */
+        const GLOSSARY_TERMS = {
+            context: {
+                title: 'Token & Context Window (32,768)',
+                body: 'A token is ~¾ of an English word. The context window (32,768 tokens) is the model’s short-term desk — prompt, tool outputs, and next reply must all fit inside it.'
+            },
+            temperature: {
+                title: 'Temperature (T = 0.1 vs 0.2)',
+                body: 'Controls randomness when choosing the next token. Near 0 = predictable and exact (vital for copying code verbatim in edit_file); higher = more creative and noisy.'
+            },
+            sampling: {
+                title: 'Top-P (0.95) & Top-K (40) Sampling',
+                body: 'Filters that discard unlikely word choices before sampling: top_k keeps the 40 best candidates; top_p keeps the top 95% probability mass.'
+            },
+            thinking: {
+                title: 'Thinking Budget & include_thoughts',
+                body: 'Hidden scratchpad tokens (4,096) where the model reasons before calling a tool. Keeping them across turns (include_thoughts: true) boosted mean score by +0.085.'
+            },
+            quantization: {
+                title: 'Quantization (W4A16 / QAT)',
+                body: 'Compressing model weights from 16-bit down to 4-bit integers (Quantization-Aware Training) so a 31B-parameter model fits in ~16–18 GB across 4× L4 GPUs.'
+            },
+            vllm: {
+                title: 'vLLM & KV Cache (~68 GB)',
+                body: 'vLLM is the fast local serving engine. Its KV cache stores math from earlier tokens so the system prompt isn’t recomputed from scratch on every turn.'
+            },
+            tools: {
+                title: 'Tool Calling & 9 Native Tools',
+                body: 'Structured JSON actions (read_file, edit_file, run_command, code graph, submit_patch) that act as the LLM’s hands inside the code sandbox.'
+            },
+            compaction: {
+                title: 'Context Compaction (14,336 tok)',
+                body: 'Automatic summarization of older turns when conversation history gets long — prevents crashes, but adds a ~24–45s pause and can drop earlier details.'
+            },
+            lora: {
+                title: 'LoRA & Off-Policy SFT',
+                body: 'LoRA attaches small trainable weight patches to a base model; SFT teaches by example. Off-policy SFT (copying Nemotron traces) triggered 10 repetition loops on quantized Gemma 4.'
+            },
+            subagents: {
+                title: 'Sub-Agents, AgentTool & Skills',
+                body: 'Helper mini-agents (like a reviewer or debugger) or custom Python scripts plugged into the main agent. Here, one lean root agent outperformed all multi-layer add-ons.'
+            },
+            lb: {
+                title: 'Public vs Private LB & Shakeup',
+                body: 'Public LB scores a visible slice during the contest; Private LB scores hidden repositories afterward. Low correlation (r = +0.214) caused complex Public winners to drop.'
+            },
+            harness: {
+                title: 'Deterministic Harness, Patch & Docker',
+                body: 'swegemma runs the agent in an offline 2-vCPU Docker container, extracts git diff, strips any test-file edits, and runs hidden pytest checks in a clean container.'
+            }
+        };
+
+        /* ===========================================
+           INTERACTIVE FILE EXPLORER DATA (SLIDE 07)
+           =========================================== */
+        const FILE_DETAILS = {
+            agent: {
+                tag: 'FILE 1 OF 4 · ENTRY POINT (474 B)',
+                title: 'agent.yaml — Closed Registry Wiring',
+                desc: 'Compiled first by adk-submission. Declares one root swe_agent on gemma-4-31b-it-qat-w4a16-ct, pulls in prompts/system.md and configs/sampling.yaml via !include, and enables all 9 native built-in tools.',
+                chips: ['4/4 of ≥0.17 Priv runs', '0 sub-agents', '0 skills', '0 LoRA'],
+                jump: 7,
+                jumpLabel: 'Inspect Slide 08 →'
+            },
+            sampling: {
+                tag: 'FILE 2 OF 4 · DECODING & MEMORY (574 B)',
+                title: 'configs/sampling.yaml — Highest-ROI Knobs',
+                desc: 'Controls randomness (temperature: 0.1) and partitions vLLM’s 32,768-token window (max_output_tokens: 8192, thinking_budget: 4096, include_thoughts: true). Responsible for our +0.090 Private lift.',
+                chips: ['T=0.1 (+0.090 Priv)', 'include_thoughts (+0.085)', '8192 / 4096 budget'],
+                jump: 8,
+                jumpLabel: 'Inspect Slide 09 →'
+            },
+            eval: {
+                tag: 'FILE 3 OF 4 · LOOP GUARDRAILS (94 B)',
+                title: 'eval_config.yaml — Operational Budget Envelope',
+                desc: 'Caps every task at 28 tool calls (warning at Call 18), 8 minutes wall-clock (excluding setup), 40 turns, and per-command bash timeout (upgrading to 60s in #09 added +0.05 Private).',
+                chips: ['28 calls (warn @18)', '8 min Docker-safe', '40 turns ceiling', '60s hang guard'],
+                jump: 9,
+                jumpLabel: 'Inspect Slide 10 →'
+            },
+            prompt: {
+                tag: 'FILE 4 OF 4 · AGENT INSTRUCTIONS (6,753 B)',
+                title: 'prompts/system.md — 5 Functional Zones',
+                desc: '85.5% of the archive by size, yet lean enough to keep Turn-1 at 4,356 tokens. Enforces native tool calling, exact signatures for all 9 tools, lexical-first grep localization, and strict patch hygiene.',
+                chips: ['85 lines · 6,753 B', '4,356 Turn-1 tok', '5-step SWE loop', '0 repo hotspot maps'],
+                jump: 10,
+                jumpLabel: 'Inspect Slide 11 →'
+            }
+        };
+
+        /* ===========================================
+           INTERACTIVE PROMPT ZONE DATA (SLIDE 11)
+           =========================================== */
+        const PROMPT_ZONES = [
+            {
+                meta: 'ZONE 1 · LINES 01–09 · 636 BYTES (9.4%)',
+                title: 'Persona & Turn Economy',
+                why: 'Grounds the offline /workspace sandbox, sets realistic 12–28 call / 8-minute pacing, and asks for concise 2–5 sentence thoughts recording active filepath:lines so reasoning survives ADK compaction.',
+                code: '# Autonomous Software Engineering Agent (Gemma 4)\nYou are an expert autonomous software engineering agent\nin an offline sandbox (/workspace).\nTarget 12–28 tool calls per task, within 8 minutes.\nKeep internal thinking focused (2–5 sentences, noting\nactive target filepath:lines and key findings).'
+            },
+            {
+                meta: 'ZONE 2 · LINES 10–16 · 383 BYTES (5.7%)',
+                title: 'Tool Call Protocol',
+                why: 'Strictly enforces native structured tool calling (1 tool per turn) and bans raw <tool_call> XML text or chatty filler — preventing premature plain-text turns that burn the harness’s 3 continuation nudges.',
+                code: '## Tool Call Protocol\nUse the runtime\'s native structured tool-calling interface\nto invoke exactly one tool per turn.\nNever print raw <tool_call> XML tags or JSON blocks.\nDo not emit conversational filler without a tool call,\nexcept your final message after submit_patch().'
+            },
+            {
+                meta: 'ZONE 3 · LINES 17–37 · 1,716 BYTES (25.4%)',
+                title: 'Authoritative Signatures for All 9 Native Tools',
+                why: 'Eliminates parameter hallucinations (like passing end_line=-1 to read_file or repo_name to search_similar_code) and adds the verbatim re-read & 1-retry rule when edit_file misses.',
+                code: '- read_file(filepath, start_line, end_line)  # max 150 lines; never -1\n- edit_file(filepath, old_string, new_string, allow_multiple=False)\n- search_similar_code(query, k=10) | get_code_neighbors(node)\n- run_command(command)             # 5,000-char stdout cap\n- get_status() [free] | submit_patch() [free, ends session]'
+            },
+            {
+                meta: 'ZONE 4 · LINES 38–82 · 3,723 BYTES (55.1%)',
+                title: 'The 5-Step SWE Trajectory (Core Engine)',
+                why: 'Over half the prompt teaches one disciplined loop: Understand terse tasks via tests/ & HEAD~1 → Lexical-first grep -rn → Root-cause & anti-tamper guardrails → Surgical edit_file → Targeted pytest & submit_patch().',
+                code: '### Step 2: Localization — Lexical First\n1. grep -rn --include=\'*.py\' \'<identifier>\' . | head -50\n2. grep -rn -C 3 --include=\'*.py\' \'<substring>\' . | head -80\n3. git log --name-only --pretty=format: -10 HEAD~1 | sort -u\n4. Code graph fallback: search_similar_code / get_code_neighbors'
+            },
+            {
+                meta: 'ZONE 5 · LINES 83–85 · 295 BYTES (4.4%)',
+                title: 'Budget Discipline & Emergency Stop',
+                why: 'Links prompt behavior directly to eval_config.yaml: sets milestone targets (localize by Call 2–4, first edit by Call 6–10) and forces an immediate patch + submit when budget_warning fires at Call 18.',
+                code: '## Budget Discipline\n- Localize within 2–4 tool calls; first edit by call 6–10.\n- On budget_warning (10 tool calls remaining), immediately\n  stop searching, apply your best minimal fix with edit_file,\n  check git diff, and call submit_patch().'
+            }
+        ];
+
+        /* ===========================================
+           MAIN PRESENTATION & UX CONTROLLER
+           =========================================== */
+        class EditorialDeck {
+            constructor() {
+                this.slides = Array.from(document.querySelectorAll('.slide'));
+                this.progressBar = document.getElementById('progressBar');
+                this.navDotsEl = document.getElementById('navDots');
+                this.counterEl = document.getElementById('slideCounter');
+                this.chapters = Array.from(document.querySelectorAll('.chapter-btn'));
+                this.toastEl = document.getElementById('toast');
+                this.current = 0;
+                this.wheelLocked = false;
+                this.touchStartY = 0;
+                this.toastTimer = null;
+
+                this.initNavChrome();
+                this.initObserver();
+                this.initInputs();
+                this.initTheme();
+                this.initGlossaryUI();
+                this.initOverviewModal();
+                this.initInteractiveSlides();
+                this.initInlineEditor();
+
+                this.slides[0].classList.add('visible');
+                this.updateChrome(0);
+            }
+
+            showToast(msg) {
+                this.toastEl.textContent = msg;
+                this.toastEl.classList.add('show');
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), 1800);
+            }
+
+            initNavChrome() {
+                this.dots = this.slides.map((s, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'nav-dot' + (idx === 0 ? ' active' : '');
+                    btn.title = `${String(idx + 1).padStart(2, '0')} · ${s.dataset.title || ''}`;
+                    btn.setAttribute('aria-label', `Go to slide ${idx + 1}`);
+                    btn.addEventListener('click', () => this.goTo(idx));
+                    this.navDotsEl.appendChild(btn);
+                    return btn;
+                });
+
+                this.chapters.forEach((btn) => {
+                    btn.addEventListener('click', () => this.goTo(parseInt(btn.dataset.goto, 10)));
+                });
+
+                document.getElementById('prevBtn').addEventListener('click', () => this.goTo(this.current - 1));
+                document.getElementById('nextBtn').addEventListener('click', () => this.goTo(this.current + 1));
+                document.getElementById('startDeckBtn').addEventListener('click', () => this.goTo(1));
+            }
+
+            initObserver() {
+                const io = new IntersectionObserver(
+                    (entries) => {
+                        entries.forEach((entry) => {
+                            if (entry.isIntersecting) {
+                                entry.target.classList.add('visible');
+                                const idx = this.slides.indexOf(entry.target);
+                                if (idx !== -1) this.updateChrome(idx);
+                            }
+                        });
+                    },
+                    { threshold: 0.55 }
+                );
+                this.slides.forEach((s) => io.observe(s));
+            }
+
+            goTo(index) {
+                const clamped = Math.max(0, Math.min(this.slides.length - 1, index));
+                const isJump = Math.abs(clamped - this.current) > 1;
+                this.current = clamped;
+                this.slides[clamped].scrollIntoView({ behavior: isJump ? 'instant' : 'smooth', block: 'start' });
+                this.slides[clamped].classList.add('visible');
+                this.updateChrome(clamped);
+            }
+
+            updateChrome(idx) {
+                this.current = idx;
+                this.progressBar.style.width = `${((idx + 1) / this.slides.length) * 100}%`;
+                this.dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+                const pad = (n) => String(n).padStart(2, '0');
+                this.counterEl.textContent = `${pad(idx + 1)} / ${pad(this.slides.length)}`;
+                document.getElementById('prevBtn').disabled = idx === 0;
+                document.getElementById('nextBtn').disabled = idx === this.slides.length - 1;
+
+                const phase = this.slides[idx].dataset.phase;
+                this.chapters.forEach((c) => c.classList.toggle('active', c.dataset.phase === phase));
+            }
+
+            initInputs() {
+                document.addEventListener('keydown', (e) => {
+                    const editing = e.target && (e.target.isContentEditable || e.target.tagName === 'INPUT');
+                    if (e.key === 'Escape') {
+                        this.closeModals();
+                        return;
+                    }
+                    if (editing) return;
+
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+                        e.preventDefault();
+                        this.goTo(this.current + 1);
+                    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                        e.preventDefault();
+                        this.goTo(this.current - 1);
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        this.goTo(0);
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        this.goTo(this.slides.length - 1);
+                    } else if (e.key === 'g' || e.key === 'G') {
+                        e.preventDefault();
+                        this.toggleOverview();
+                    } else if (e.key === '?') {
+                        e.preventDefault();
+                        this.toggleGlossary();
+                    }
+                });
+
+                document.addEventListener('touchstart', (e) => { this.touchStartY = e.touches[0].clientY; }, { passive: true });
+                document.addEventListener('touchend', (e) => {
+                    if (this.anyModalOpen()) return;
+                    const dy = this.touchStartY - e.changedTouches[0].clientY;
+                    if (Math.abs(dy) > 45) this.goTo(this.current + (dy > 0 ? 1 : -1));
+                }, { passive: true });
+
+                document.addEventListener('wheel', (e) => {
+                    if (this.anyModalOpen() || this.wheelLocked || Math.abs(e.deltaY) < 25) return;
+                    this.wheelLocked = true;
+                    this.goTo(this.current + (e.deltaY > 0 ? 1 : -1));
+                    setTimeout(() => { this.wheelLocked = false; }, 480);
+                }, { passive: true });
+            }
+
+            initTheme() {
+                const btn = document.getElementById('themeToggleBtn');
+                const apply = (theme) => {
+                    document.documentElement.setAttribute('data-theme', theme);
+                    btn.textContent = theme === 'dark' ? '☀' : '☾';
+                    try { localStorage.setItem('gemma4_deck_theme', theme); } catch (_) {}
+                };
+                try {
+                    const saved = localStorage.getItem('gemma4_deck_theme');
+                    if (saved === 'dark' || saved === 'light') apply(saved);
+                } catch (_) {}
+                btn.addEventListener('click', () => {
+                    const cur = document.documentElement.getAttribute('data-theme');
+                    apply(cur === 'dark' ? 'light' : 'dark');
+                });
+            }
+
+            anyModalOpen() {
+                return document.getElementById('glossaryDrawer').classList.contains('open') ||
+                       document.getElementById('overviewModal').classList.contains('open');
+            }
+
+            closeModals() {
+                document.getElementById('glossaryDrawer').classList.remove('open');
+                document.getElementById('drawerBackdrop').classList.remove('open');
+                document.getElementById('overviewModal').classList.remove('open');
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+                    document.activeElement.blur();
+                }
+            }
+
+            toggleGlossary(force) {
+                const drawer = document.getElementById('glossaryDrawer');
+                const backdrop = document.getElementById('drawerBackdrop');
+                const open = typeof force === 'boolean' ? force : !drawer.classList.contains('open');
+                this.closeModals();
+                if (open) {
+                    drawer.classList.add('open');
+                    backdrop.classList.add('open');
+                    setTimeout(() => document.getElementById('glossarySearch').focus(), 180);
+                }
+            }
+
+            toggleOverview(force) {
+                const modal = document.getElementById('overviewModal');
+                const open = typeof force === 'boolean' ? force : !modal.classList.contains('open');
+                this.closeModals();
+                if (open) {
+                    this.renderOverviewCards();
+                    modal.classList.add('open');
+                }
+            }
+
+            initGlossaryUI() {
+                // 1. Floating inline popover for .term elements
+                const pop = document.getElementById('termPopover');
+                const popTitle = document.getElementById('termPopTitle');
+                const popBody = document.getElementById('termPopBody');
+                let hidePopTimer = null;
+
+                const showPop = (el) => {
+                    const item = GLOSSARY_TERMS[el.dataset.term];
+                    if (!item) return;
+                    clearTimeout(hidePopTimer);
+                    popTitle.textContent = item.title;
+                    popBody.textContent = item.body;
+                    const rect = el.getBoundingClientRect();
+                    const left = Math.max(12, Math.min(window.innerWidth - 336, rect.left));
+                    const top = rect.bottom + 10 + 130 < window.innerHeight ? rect.bottom + 8 : Math.max(54, rect.top - 125);
+                    pop.style.left = `${left}px`;
+                    pop.style.top = `${top}px`;
+                    pop.classList.add('show');
+                };
+
+                const hidePop = () => {
+                    hidePopTimer = setTimeout(() => pop.classList.remove('show'), 180);
+                };
+
+                document.querySelectorAll('.term').forEach((el) => {
+                    el.setAttribute('tabindex', '0');
+                    el.addEventListener('mouseenter', () => showPop(el));
+                    el.addEventListener('mouseleave', hidePop);
+                    el.addEventListener('focus', () => showPop(el));
+                    el.addEventListener('blur', hidePop);
+                    el.addEventListener('click', (e) => { e.stopPropagation(); showPop(el); });
+                });
+                pop.addEventListener('mouseenter', () => clearTimeout(hidePopTimer));
+                pop.addEventListener('mouseleave', hidePop);
+
+                // 2. Searchable slide-over glossary drawer
+                const listEl = document.getElementById('glossaryList');
+                const searchEl = document.getElementById('glossarySearch');
+                const renderList = (query = '') => {
+                    const q = query.trim().toLowerCase();
+                    listEl.innerHTML = '';
+                    Object.values(GLOSSARY_TERMS).forEach((t) => {
+                        if (q && !t.title.toLowerCase().includes(q) && !t.body.toLowerCase().includes(q)) return;
+                        const div = document.createElement('div');
+                        div.className = 'drawer-item';
+                        div.innerHTML = `<h4>${t.title}</h4><p>${t.body}</p>`;
+                        listEl.appendChild(div);
+                    });
+                };
+                renderList();
+                searchEl.addEventListener('input', () => renderList(searchEl.value));
+
+                document.getElementById('openGlossaryBtn').addEventListener('click', () => this.toggleGlossary());
+                document.getElementById('coverGlossaryBtn').addEventListener('click', () => this.toggleGlossary(true));
+                document.getElementById('closeGlossaryBtn').addEventListener('click', () => this.toggleGlossary(false));
+                document.getElementById('drawerBackdrop').addEventListener('click', () => this.closeModals());
+            }
+
+            initOverviewModal() {
+                document.getElementById('openOverviewBtn').addEventListener('click', () => this.toggleOverview());
+                document.getElementById('closeOverviewBtn').addEventListener('click', () => this.toggleOverview(false));
+            }
+
+            renderOverviewCards() {
+                const grid = document.getElementById('overviewGrid');
+                const phases = ['Overview', 'Dual-Split Proof', 'Config Anatomy', 'Lessons', 'Glossary'];
+                grid.innerHTML = '';
+                this.slides.forEach((s, idx) => {
+                    const card = document.createElement('button');
+                    card.className = 'overview-card' + (idx === this.current ? ' current' : '');
+                    const phaseName = phases[parseInt(s.dataset.phase, 10)] || '';
+                    card.innerHTML = `
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span class="mono c-accent" style="font-weight:700;font-size:0.74rem;">${String(idx + 1).padStart(2, '0')}</span>
+                            <span class="mono" style="font-size:0.65rem;color:var(--ink-muted);">${phaseName}</span>
+                        </div>
+                        <div style="font-weight:700;font-size:0.84rem;color:var(--ink-primary);line-height:1.3;">${s.dataset.title || ''}</div>
+                    `;
+                    card.addEventListener('click', () => {
+                        this.toggleOverview(false);
+                        this.goTo(idx);
+                    });
+                    grid.appendChild(card);
+                });
+            }
+
+            initInteractiveSlides() {
+                // Slide 03: Hover scatter dots to inspect live details
+                const subEl = document.getElementById('inspSub');
+                const scoreEl = document.getElementById('inspScore');
+                const noteEl = document.getElementById('inspNote');
+                document.querySelectorAll('.svg-dot').forEach((dot) => {
+                    const activate = () => {
+                        subEl.textContent = dot.dataset.sub;
+                        scoreEl.textContent = dot.dataset.score;
+                        noteEl.textContent = dot.dataset.note;
+                    };
+                    dot.addEventListener('mouseenter', activate);
+                    dot.addEventListener('click', activate);
+                });
+
+                // Slide 07: Interactive 4-file preview & slide jump
+                const tiles = Array.from(document.querySelectorAll('.file-tile'));
+                const fpTag = document.getElementById('fpTag');
+                const fpTitle = document.getElementById('fpTitle');
+                const fpDesc = document.getElementById('fpDesc');
+                const fpChips = document.getElementById('fpChips');
+                const fpJump = document.getElementById('fpJumpBtn');
+
+                tiles.forEach((tile) => {
+                    tile.addEventListener('click', () => {
+                        tiles.forEach((t) => t.classList.remove('active'));
+                        tile.classList.add('active');
+                        const d = FILE_DETAILS[tile.dataset.file];
+                        fpTag.textContent = d.tag;
+                        fpTitle.textContent = d.title;
+                        fpDesc.textContent = d.desc;
+                        fpChips.innerHTML = d.chips.map((c, i) => `<span class="chip ${i === 0 ? 'good' : ''}">${c}</span>`).join('');
+                        fpJump.dataset.jump = String(d.jump);
+                        fpJump.textContent = d.jumpLabel;
+                    });
+                });
+                fpJump.addEventListener('click', () => this.goTo(parseInt(fpJump.dataset.jump, 10)));
+
+                // Slide 11: Interactive 5-zone prompt explorer
+                const segs = Array.from(document.querySelectorAll('#zoneSegBar .seg'));
+                const tabs = Array.from(document.querySelectorAll('#zoneTabs .zone-tab'));
+                const ziMeta = document.getElementById('ziMeta');
+                const ziTitle = document.getElementById('ziTitle');
+                const ziWhy = document.getElementById('ziWhy');
+                const ziCode = document.getElementById('ziCode');
+
+                const selectZone = (idx) => {
+                    const z = PROMPT_ZONES[idx];
+                    tabs.forEach((t, i) => t.classList.toggle('active', i === idx));
+                    segs.forEach((s, i) => s.classList.toggle('dim', i !== idx));
+                    ziMeta.textContent = z.meta;
+                    ziTitle.textContent = z.title;
+                    ziWhy.textContent = z.why;
+                    ziCode.textContent = z.code;
+                };
+                tabs.forEach((t) => t.addEventListener('click', () => selectZone(parseInt(t.dataset.zone, 10))));
+                segs.forEach((s) => s.addEventListener('click', () => selectZone(parseInt(s.dataset.zone, 10))));
+
+                // Slide 14: Copy Golden Blueprint YAML
+                const copyBtn = document.getElementById('copyYamlBtn');
+                copyBtn.addEventListener('click', async () => {
+                    const raw = [
+                        '# agent.yaml: 1 root swe_agent, 9 native tools, 0 skills/LoRA',
+                        'model: gemma-4-31b-it-qat-w4a16-ct',
+                        '',
+                        '# configs/sampling.yaml',
+                        'temperature: 0.1',
+                        'top_p: 0.95',
+                        'top_k: 40',
+                        'seed: 42',
+                        'max_output_tokens: 8192',
+                        'thinking_config:',
+                        '  thinking_budget: 4096',
+                        '  include_thoughts: true',
+                        '',
+                        '# eval_config.yaml',
+                        'evaluation:',
+                        '  timeout_seconds: 60',
+                        '  max_tool_calls: 28',
+                        '  max_time_minutes: 8',
+                        '  max_turns: 40'
+                    ].join('\n');
+                    try {
+                        await navigator.clipboard.writeText(raw);
+                        copyBtn.textContent = '✓ Copied';
+                        this.showToast('Copied Golden Blueprint YAML');
+                        setTimeout(() => { copyBtn.textContent = 'Copy YAML'; }, 1600);
+                    } catch (_) {
+                        this.showToast('Copy unavailable in this context');
+                    }
+                });
+            }
+
+            initInlineEditor() {
+                const storageKey = 'gemma4_editorial_deck_edits_v1';
+                const nodes = Array.from(document.querySelectorAll('[data-editable]'));
+                const originals = nodes.map((n) => n.innerHTML);
+                const toggleBtn = document.getElementById('editToggleBtn');
+                const exportBtn = document.getElementById('exportHtmlBtn');
+                const resetBtn = document.getElementById('resetEditsBtn');
+                let active = false;
+
+                try {
+                    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+                    if (Array.isArray(saved) && saved.length === nodes.length) {
+                        nodes.forEach((n, i) => { n.innerHTML = saved[i]; });
+                    }
+                } catch (_) {}
+
+                const save = () => {
+                    try { localStorage.setItem(storageKey, JSON.stringify(nodes.map((n) => n.innerHTML))); } catch (_) {}
+                };
+
+                const toggle = () => {
+                    active = !active;
+                    document.body.classList.toggle('editing-mode', active);
+                    toggleBtn.classList.toggle('active', active);
+                    toggleBtn.textContent = active ? '✓ Done' : '✎ Edit';
+                    nodes.forEach((n) => n.setAttribute('contenteditable', active ? 'true' : 'false'));
+                    this.showToast(active ? 'Edit mode ON — click any text' : 'Edit mode OFF — saved locally');
+                };
+
+                const exportHtml = () => {
+                    const wasActive = active;
+                    if (wasActive) toggle();
+                    this.closeModals();
+                    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'gemma4_agent_case_study.html';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    if (wasActive) toggle();
+                    this.showToast('Exported gemma4_agent_case_study.html');
+                };
+
+                toggleBtn.addEventListener('click', toggle);
+                exportBtn.addEventListener('click', exportHtml);
+                resetBtn.addEventListener('click', () => {
+                    nodes.forEach((n, i) => { n.innerHTML = originals[i]; });
+                    try { localStorage.removeItem(storageKey); } catch (_) {}
+                    this.showToast('Restored original text');
+                });
+                nodes.forEach((n) => n.addEventListener('input', save));
+
+                document.addEventListener('keydown', (e) => {
+                    if ((e.key === 'e' || e.key === 'E') && !(e.target && (e.target.isContentEditable || e.target.tagName === 'INPUT'))) {
+                        e.preventDefault();
+                        toggle();
+                    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && active) {
+                        e.preventDefault();
+                        save();
+                        exportHtml();
+                    }
+                });
+            }
+        }
+
+        new EditorialDeck();
+    </script>
+</body>
+</html>

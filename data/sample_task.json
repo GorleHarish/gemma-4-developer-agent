@@ -1,8 +1,0 @@
-{
-  "instance_id": "fastapi__fastapi-15661",
-  "repo": "fastapi/fastapi",
-  "base_commit": "ee22a4b8",
-  "problem_statement": "In FastAPI, when using custom route handlers with ValidationErrorLoggingRoute, HTTPException responses in sub-dependencies trigger an unhandled TypeError due to missing status_code validation during error formatting.",
-  "hints": "Check custom_request_and_route.py in tutorial002_py310 and ensure HTTPException inherits proper status_code attributes before logging.",
-  "test_patch": "tests/test_tutorial/test_custom_request_and_route.py"
-}

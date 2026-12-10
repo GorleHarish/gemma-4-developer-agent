@@ -1,0 +1,17 @@
+# OS & Editor
+.DS_Store
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated submission bundles, local Kaggle datasets & model weights
+submission.zip
+outputs/late_submission/
+data/tasks.jsonl
+*.safetensors
+*.log

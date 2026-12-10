@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """
 package_submission.py
-Validates the declarative agent configuration and bundles submission/ into submission.zip
-ready for upload to Kaggle.
+Validates the declarative agent configuration against the swegemma / adk-submission
+contract (including !include directives, single base model rule, tool names, and
+generation constraints) and bundles submission/ into submission.zip ready for Kaggle.
 """
 
+from __future__ import annotations
+import re
 import sys
 import zipfile
 from pathlib import Path
+from typing import Any
 
 try:
     import yaml
 except ImportError:
-    print("Warning: PyYAML not installed. Install via: pip install pyyaml")
     yaml = None
 
 ALLOWED_MODELS = {
@@ -34,54 +37,262 @@ ALLOWED_TOOLS = {
     "search_similar_code",
 }
 
-def validate_submission(sub_dir: Path) -> bool:
-    agent_yaml = sub_dir / "agent.yaml"
-    if not agent_yaml.is_file():
-        print(f"❌ Error: Missing root configuration at {agent_yaml}")
+ALLOWED_EXTENSIONS = {".yaml", ".yml", ".md", ".txt", ".py", ".json", ".safetensors"}
+MAX_TOTAL_SIZE_BYTES = 3 * 1024 * 1024 * 1024  # 3 GiB
+
+
+def parse_yaml_with_includes(yaml_path: Path, root_dir: Path, depth: int = 0) -> dict[str, Any]:
+    """Parses a YAML file supporting the sandboxed !include directive."""
+    if depth > 10:
+        raise ValueError(f"Include depth exceeded 10 at {yaml_path}")
+
+    raw_text = yaml_path.read_text(encoding="utf-8")
+
+    if yaml is not None:
+        class IncludeLoader(yaml.SafeLoader):
+            pass
+
+        def include_constructor(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
+            rel_target = loader.construct_scalar(node).strip()
+            if ".." in Path(rel_target).parts:
+                pass  # relative within submission root is checked below
+            target_path = (yaml_path.parent / rel_target).resolve()
+            if not str(target_path).startswith(str(root_dir.resolve())):
+                raise ValueError(f"PathTraversalError: !include '{rel_target}' escapes {root_dir}")
+            if not target_path.is_file():
+                raise FileNotFoundError(f"!include target does not exist: {target_path}")
+            if target_path.suffix in {".md", ".txt"}:
+                return target_path.read_text(encoding="utf-8")
+            elif target_path.suffix in {".yaml", ".yml"}:
+                return parse_yaml_with_includes(target_path, root_dir, depth + 1)
+            raise ValueError(f"Unsupported !include file extension: {target_path.suffix}")
+
+        IncludeLoader.add_constructor("!include", include_constructor)
+        return yaml.load(raw_text, Loader=IncludeLoader)
+
+    # Fallback lightweight parser when PyYAML is not installed in system Python
+    result: dict[str, Any] = {}
+    tools_list: list[Any] = []
+    skills_list: list[str] = []
+    in_tools = False
+    in_skills = False
+    current_agent_tool: dict[str, Any] | None = None
+
+    for line in raw_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        # Check !include directives anywhere in the file
+        inc_match = re.search(r"!include\s+(\S+)", stripped)
+        if inc_match:
+            rel_target = inc_match.group(1)
+            target_path = (yaml_path.parent / rel_target).resolve()
+            if not str(target_path).startswith(str(root_dir.resolve())):
+                raise ValueError(f"PathTraversalError: !include '{rel_target}' escapes {root_dir}")
+            if not target_path.is_file():
+                raise FileNotFoundError(f"!include target does not exist: {target_path}")
+            key = stripped.split(":", 1)[0].strip()
+            if target_path.suffix in {".md", ".txt"}:
+                result[key] = target_path.read_text(encoding="utf-8")
+            elif target_path.suffix in {".yaml", ".yml"}:
+                result[key] = parse_yaml_with_includes(target_path, root_dir, depth + 1)
+            continue
+
+        if stripped == "tools:":
+            in_tools = True
+            in_skills = False
+            continue
+
+        if stripped == "skills:":
+            in_skills = True
+            in_tools = False
+            continue
+
+        if in_skills:
+            if not line.startswith(" ") and not line.startswith("-"):
+                in_skills = False
+            elif stripped.startswith("- "):
+                skills_list.append(stripped[2:].strip().strip('"').strip("'"))
+                continue
+
+        if in_tools:
+            if not line.startswith(" ") and not line.startswith("-"):
+                in_tools = False
+            elif stripped.startswith("- agent_tool:"):
+                current_agent_tool = {}
+                tools_list.append({"agent_tool": current_agent_tool})
+                continue
+            elif stripped.startswith("- "):
+                current_agent_tool = None
+                tools_list.append(stripped[2:].strip())
+                continue
+            elif current_agent_tool is not None and ":" in stripped:
+                k, v = stripped.split(":", 1)
+                val: Any = v.strip().strip('"').strip("'")
+                if val.lower() == "true":
+                    val = True
+                elif val.lower() == "false":
+                    val = False
+                current_agent_tool[k.strip()] = val
+                continue
+
+        if ":" in stripped and not line.startswith(" "):
+            k, v = stripped.split(":", 1)
+            val_str = v.strip().strip('"').strip("'")
+            result[k.strip()] = val_str
+
+    if tools_list:
+        result["tools"] = tools_list
+    if skills_list:
+        result["skills"] = skills_list
+    return result
+
+
+def validate_agent_node(
+    config: dict[str, Any],
+    sub_dir: Path,
+    declared_models: set[str],
+    source_label: str,
+) -> bool:
+    name = config.get("name")
+    if not name:
+        print(f"❌ Error [{source_label}]: Missing required 'name' field")
         return False
 
-    if yaml is None:
-        print("⚠️ Skipping deep schema validation (PyYAML missing). Creating archive...")
-        return True
+    model = config.get("model")
+    if not model:
+        print(f"❌ Error [{source_label}]: Missing required 'model' field")
+        return False
+    declared_models.add(model)
 
-    with open(agent_yaml, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-
-    # 1. Model check
-    model = data.get("model")
     if model not in ALLOWED_MODELS:
-        print(f"⚠️ Warning: Model '{model}' is not in standard competition set: {ALLOWED_MODELS}")
-
-    # 2. System prompt check
-    sys_prompt = data.get("system_prompt")
-    if not sys_prompt or not (sub_dir / sys_prompt).is_file():
-        print(f"❌ Error: system_prompt path '{sys_prompt}' does not exist inside submission/")
+        print(f"❌ Error [{source_label}]: Model '{model}' is not in ALLOWED_MODELS: {ALLOWED_MODELS}")
         return False
 
-    # 3. Sampling config check
-    sampling = data.get("sampling_config")
-    if sampling and not (sub_dir / sampling).is_file():
-        print(f"❌ Error: sampling_config path '{sampling}' does not exist inside submission/")
+    instruction = config.get("instruction")
+    if not instruction or not isinstance(instruction, str):
+        print(f"❌ Error [{source_label}]: Missing or empty 'instruction' prompt")
         return False
 
-    # 4. Sub-agents check
-    sub_agents = data.get("sub_agents", {})
-    for role, path_str in sub_agents.items():
-        sub_path = sub_dir / path_str
-        if not sub_path.is_file():
-            print(f"❌ Error: sub_agent '{role}' path '{path_str}' does not exist inside submission/")
+    # Check tools and recursive agent_tools
+    tools = config.get("tools", [])
+    for t in tools:
+        if isinstance(t, str):
+            if t not in ALLOWED_TOOLS:
+                print(f"❌ Error [{source_label}]: Tool '{t}' is not in host ToolRegistry: {ALLOWED_TOOLS}")
+                return False
+        elif isinstance(t, dict) and "agent_tool" in t:
+            at = t["agent_tool"]
+            cfg_rel = at.get("config_path")
+            if not cfg_rel:
+                print(f"❌ Error [{source_label}]: agent_tool missing 'config_path'")
+                return False
+            sub_path = (sub_dir / cfg_rel).resolve()
+            if not sub_path.is_file():
+                print(f"❌ Error [{source_label}]: agent_tool config_path '{cfg_rel}' does not exist")
+                return False
+            sub_cfg = parse_yaml_with_includes(sub_path, sub_dir)
+            if not validate_agent_node(sub_cfg, sub_dir, declared_models, cfg_rel):
+                return False
+        else:
+            print(f"❌ Error [{source_label}]: Unrecognized tool entry: {t}")
             return False
 
-    # 5. Tools whitelist check
-    tools = data.get("tools", [])
-    unknown_tools = set(tools) - ALLOWED_TOOLS
-    if unknown_tools:
-        print(f"⚠️ Warning: Found unrecognized tools not in host ToolRegistry: {unknown_tools}")
+    # Validate ADK skills directories & SKILL.md frontmatter
+    skills = config.get("skills", [])
+    for skill_rel in skills:
+        skill_dir = (sub_dir / skill_rel).resolve()
+        if not str(skill_dir).startswith(str(sub_dir.resolve())):
+            print(f"❌ Error [{source_label}]: Skill path '{skill_rel}' escapes submission root")
+            return False
+        if not skill_dir.is_dir():
+            print(f"❌ Error [{source_label}]: Skill directory '{skill_rel}' does not exist")
+            return False
+        dir_name = skill_dir.name
+        if not re.match(r"^[a-z0-9]+(-[a-z0-9]+)*$", dir_name):
+            print(f"❌ Error [{source_label}]: Skill directory '{dir_name}' must be strict kebab-case")
+            return False
+        skill_md = skill_dir / "SKILL.md"
+        if not skill_md.is_file():
+            print(f"❌ Error [{source_label}]: Missing SKILL.md in '{skill_rel}'")
+            return False
+        md_text = skill_md.read_text(encoding="utf-8")
+        if not md_text.startswith("---\n"):
+            print(f"❌ Error [{source_label}]: '{skill_rel}/SKILL.md' must start with YAML frontmatter '---'")
+            return False
+        fm_end = md_text.find("\n---\n", 4)
+        if fm_end == -1:
+            print(f"❌ Error [{source_label}]: '{skill_rel}/SKILL.md' missing closing '---' frontmatter")
+            return False
+        fm_block = md_text[4:fm_end]
+        m_name = re.search(r"^name:\s*(\S+)\s*$", fm_block, re.M)
+        m_desc = re.search(r"^description:\s*(.+)$", fm_block, re.M)
+        if not m_name or m_name.group(1).strip('"').strip("'") != dir_name:
+            print(f"❌ Error [{source_label}]: '{skill_rel}/SKILL.md' frontmatter name must match folder '{dir_name}'")
+            return False
+        if not m_desc or m_desc.group(1).strip() in {">-", "|", ">"}:
+            print(f"❌ Error [{source_label}]: '{skill_rel}/SKILL.md' must have a single-line description")
+            return False
 
-    print("✅ All validation checks passed!")
     return True
 
-def build_zip(sub_dir: Path, output_zip: Path):
+
+def validate_submission(sub_dir: Path) -> bool:
+    root_candidates = [
+        p for p in [
+            sub_dir / "agent.yaml",
+            sub_dir / "agent.yml",
+            sub_dir / "root_agent.yaml",
+            sub_dir / "root_agent.yml",
+        ]
+        if p.is_file()
+    ]
+    if len(root_candidates) == 0:
+        print(f"❌ Error: Missing root config (agent.yaml) in {sub_dir}")
+        return False
+    if len(root_candidates) > 1:
+        print(f"❌ Error: Multiple root configs found: {root_candidates}")
+        return False
+
+    # Verify file extensions and total size
+    total_bytes = 0
+    for p in sub_dir.rglob("*"):
+        if p.name.startswith("."):
+            continue
+        if p.is_symlink():
+            print(f"❌ Error: Symlinks are forbidden in submissions: {p}")
+            return False
+        if p.is_file():
+            total_bytes += p.stat().st_size
+            if p.suffix not in ALLOWED_EXTENSIONS:
+                print(f"❌ Error: Disallowed file extension '{p.suffix}' at {p.relative_to(sub_dir)}")
+                return False
+
+    if total_bytes >= MAX_TOTAL_SIZE_BYTES:
+        print(f"❌ Error: Total unpacked size ({total_bytes:,} bytes) exceeds 3 GiB limit")
+        return False
+
+    try:
+        root_cfg = parse_yaml_with_includes(root_candidates[0], sub_dir)
+    except Exception as exc:
+        print(f"❌ Error parsing YAML / !include directives: {exc}")
+        return False
+
+    declared_models: set[str] = set()
+    if not validate_agent_node(root_cfg, sub_dir, declared_models, "agent.yaml"):
+        return False
+
+    # Single Base Model Rule check across all YAML files in submission
+    if len(declared_models) != 1:
+        print(f"❌ Error: Single Base Model Rule violated. Found models: {declared_models}")
+        return False
+
+    print(f"✅ All swegemma / adk-submission validation checks passed! (Base model: {next(iter(declared_models))})")
+    return True
+
+
+def build_zip(sub_dir: Path, output_zip: Path) -> None:
     print(f"\n📦 Packaging '{sub_dir}' into '{output_zip}'...")
     count = 0
     with zipfile.ZipFile(output_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -96,7 +307,8 @@ def build_zip(sub_dir: Path, output_zip: Path):
     print(f"\n🎉 Successfully created '{output_zip.name}' ({count} files, {size_kb:.1f} KB)")
     print("👉 Upload this archive to the Kaggle Gemma 4 Developer Agent competition!")
 
-def main():
+
+def main() -> None:
     root_dir = Path(__file__).resolve().parent.parent
     sub_dir = root_dir / "submission"
     output_zip = root_dir / "submission.zip"
@@ -105,6 +317,7 @@ def main():
         sys.exit(1)
 
     build_zip(sub_dir, output_zip)
+
 
 if __name__ == "__main__":
     main()

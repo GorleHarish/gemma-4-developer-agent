@@ -1,66 +1,75 @@
-# Gemma 4 Developer Agent 🤖⚡
+# Gemma 4 Developer Agent — Competition Archive & Findings
 
-An autonomous Software Engineering (SWE) agent designed for Google's **[Gemma 4 Developer Agent Competition](https://www.kaggle.com/competitions/gemma-4-developer-agent)** on Kaggle.
+Post-competition archive, empirical findings, and reusable agent blueprint from Google's **[Gemma 4 Developer Agent Competition](https://www.kaggle.com/competitions/gemma-4-developer-agent)** on Kaggle (`30` submissions: `29` scored, `1` exception; `Oct 22 – Dec 01, 2026`).
 
 ---
 
-## 🎯 Architecture Overview
+## Start Here (Key Documents)
 
-This project provides a complete foundation to develop, evaluate, and package autonomous developer agents powered by Google's **Gemma 4** model family (e.g., `gemma-4-31b-it-qat-w4a16-ct`, `gemma-4-12b-it-qat-w4a16-ct`).
+- **[Interactive Slide Deck (HTML)](docs/gemma4_agent_case_study.html)** — Zero-dependency, 16-slide Swiss Editorial presentation (Light/Dark toggle, inline term tooltips, searchable Glossary drawer, interactive file/prompt explorers, `G` slide grid, and `E` inline editing).
+- **[Dual-Split Knowledge Digest](docs/knowledge_digest.md)** — Distilled playbook of what scored high on **BOTH Public & Private LB** in a single submission, what consistently failed, and the Golden Reusable Blueprint.
+- **[Visual Config & Prompt Anatomy](docs/config_anatomy_visual.md)** — Visual Mermaid diagrams and line-by-line dissection of every config file (`agent.yaml`, `sampling.yaml`, `eval_config.yaml`, and all 5 zones of `prompts/system.md`) mapped to competition results.
+- **[30-Submission Post-Competition Findings](docs/post_competition_findings.md)** — Complete empirical audit, category leaderboard, forensic root causes (ADK skills alphabetical cutoff, off-policy LoRA repetition collapse, Public-vs-Private shakeup), and full 30-row chronological log.
+- **[Complete Submission Dataset (CSV)](outputs/kaggle_submissions_complete.csv)** — Machine-readable log of all 30 Kaggle submissions (`sub_num`, `ref_id`, `date_ist`, `public_score`, `private_score`, `combined_mean`, `priv_minus_pub`, `category`, `description`).
 
-Submissions run offline in Kaggle's evaluation sandbox via the `swegemma` harness. To comply with security rules, the agent is declared **declaratively** in `submission/`:
+---
 
-```
+## Headline Results
+
+| Metric | Submission | Public LB | Private LB | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **#1 Dual-Split & #1 Private (Unselected)** | **`#13`** (`58112638`) | **`0.17`** | **`0.20`** | Byte-identical to `#11` with **ONLY `temperature: 0.2 -> 0.1`** (`+0.090` Private lift over `T=0.2` mean) |
+| **#2 Dual-Split** | **`#22`** (`58458707`) | **`0.15`** | **`0.17`** | Single-agent `0.20` core + `top_k: 50` + `v3` prompt (`28c/8m/40t`) |
+| **#1 Public (User Pick #1)** | `#11` (`58047501`) | **`0.20`** | `0.12` | `T=0.2`, `8192/4096`, `include_thoughts: true`, `28c/8m/40t/240s` |
+| **Official Final Score (Auto Pick #2)** | `#25` (`58634355`) | `0.18` | **`0.13`** | `T=1.0/k=64` solver + `T=0.1` `patch_reviewer` `AgentTool` |
+| **Final Submission** | `#30` (`59218406`) | `0.17` | `0.12` | Hardened `0.20` + conditional Pass@2 `fresh_debugger` `AgentTool` |
+
+**Core Takeaway:** Across 29 scored submissions (`Pearson r = +0.214` between Public and Private among tuned runs), **100% (`4/4`)** of runs reaching `>= 0.17` Private (`#13`, `#22`, `#09`, `#19`) used a **single root `swe_agent` (`gemma-4-31b-it-qat-w4a16-ct`), all 9 native tools, `0` skills, `0` sub-agents, `0` LoRA, `28` calls / `8` min / `40` turns, `include_thoughts: true`, `max_output_tokens >= 8192`, and `temperature: 0.1–0.2`**.
+
+---
+
+## Repository Layout
+
+```text
 gemma-4-developer-agent/
-├── submission/                      # Zipped directly into submission.zip
-│   ├── agent.yaml                   # Root agent definition & tool registry
-│   ├── configs/
-│   │   └── sampling.yaml            # Temperature, top_p, stop tokens
-│   ├── prompts/
-│   │   ├── system.md                # Master prompt (rules, tool syntax, guardrails)
-│   │   ├── locate_bug.md            # Code graph caller/callee traversal guide
-│   │   └── verify_patch.md          # Test validation & diff generation guide
-│   ├── sub_agents/                  # Multi-agent role delegation
-│   │   ├── explorer.yaml            # Locates culprit files via code graph
-│   │   ├── coder.yaml               # Performs surgical multi-line edits
-│   │   └── verifier.yaml            # Runs test suite & verifies bug fix
-│   └── adapters/                    # Optional PEFT/LoRA weight checkpoints
+├── README.md                                        # This archive & findings index
+├── docs/
+│   ├── gemma4_agent_case_study.html                 # 16-slide interactive HTML presentation (Swiss Editorial + Glossary)
+│   ├── knowledge_digest.md                          # Dual-split digest & golden reusable blueprint
+│   ├── config_anatomy_visual.md                     # Visual config, prompt & runtime architecture diagrams
+│   └── post_competition_findings.md                 # Full 30-submission audit & forensic root causes
+├── outputs/
+│   └── kaggle_submissions_complete.csv              # All 30 Kaggle submissions (Public + Private)
+├── submission/                                      # Unpacked #1 dual-split champion (#13: 0.17 Pub / 0.20 Priv)
+│   ├── agent.yaml                                   # Single root swe_agent + all 9 native tools
+│   ├── configs/sampling.yaml                        # temperature: 0.1, 8192/4096, include_thoughts: true
+│   ├── eval_config.yaml                             # 28 calls / 8 min / 40 turns / 240s timeout
+│   └── prompts/system.md                            # 6.75 KB lexical-first + graph-fallback prompt
+├── archive/                                         # Exact byte-verified milestone submission zips
+│   ├── sub13_0.17pub_0.20priv_best_dual.zip         # #13 (58112638) — #1 Overall & #1 Private
+│   ├── sub11_0.20pub_0.12priv_best_pub.zip          # #11 (58047501) — #1 Public (User Pick #1)
+│   ├── sub25_0.18pub_0.13priv_auto_pick.zip         # #25 (58634355) — Official Final 0.13 (Auto Pick #2)
+│   └── sub30_0.17pub_0.12priv_finalist_c.zip        # #30 (59218406) — Final Submission
+├── data/
+│   └── HARNESS_README.md                            # Official swegemma harness specification (tasks.jsonl excluded via .gitignore)
+├── notebooks/
+│   └── kaggle_4xl4_paired_eval.ipynb                # Reference Kaggle 4x L4 paired evaluation notebook
 ├── scripts/
-│   ├── package_submission.py        # Validates schema & builds submission.zip
-│   ├── mock_local_eval.py           # Offline evaluation runner with swegemma
-│   └── setup_env.sh                 # Environment setup script
-├── notebooks/                       # Kaggle experimentation notebooks
-└── requirements.txt                 # Local development requirements
+│   ├── package_submission.py                        # Declarative submission validator & zip packager
+│   └── analyze_failure_logs.py                      # Failure-bucket trace analyzer
+└── requirements.txt                                 # Minimal local dependency (pyyaml)
 ```
 
 ---
 
-## 🚀 Quick Start
+## Reusable Utilities
 
-### 1. Environment Setup
+Validate the archived `submission/` config against `swegemma` rules (requires `pyyaml`):
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/package_submission.py
 ```
 
-### 2. Validate & Build Submission Zip
-Before uploading to Kaggle, validate that your YAML configs and prompts are intact:
+Analyze failure buckets from a `swegemma` evaluation results directory:
 ```bash
-python scripts/package_submission.py
+python3 scripts/analyze_failure_logs.py --results-dir <results_dir> --tasks data/tasks.jsonl
 ```
-This generates `submission.zip` in the project root.
-
-### 3. Run Local Offline Evaluation
-To test your agent against local tasks before submitting:
-```bash
-python scripts/mock_local_eval.py --tasks-file tasks.jsonl --max-tasks 3
-```
-
----
-
-## 🔑 Key Invariants & Competition Rules
-1. **Offline Only**: Internet access is disabled during Kaggle evaluation. Models are served via local vLLM on port `8000`.
-2. **Declarative Architecture**: No arbitrary Python entrypoints (`agent.py`). Everything must be declared in `agent.yaml` using closed host registries (`ToolRegistry`, `ModelRegistry`).
-3. **Graph-First Code Navigation**: Leverage `get_code_neighbors` and `search_similar_code` to navigate codebase dependencies instead of flooding context with raw file reads.
-4. **Anchor-Enforced Surgical Edits**: Multi-line edits must preserve syntax integrity; test suite verification is required prior to calling `submit_patch`.

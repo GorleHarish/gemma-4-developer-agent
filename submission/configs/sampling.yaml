@@ -1,14 +1,16 @@
-# Sampling & generation hyperparameters for Gemma 4
+# Core sampling for root agent
 temperature: 0.1
 top_p: 0.95
 top_k: 40
-max_tokens: 4096
-presence_penalty: 0.0
-frequency_penalty: 0.0
+seed: 42
 
-# Critical stop sequences to halt model immediately when tool blocks close
-stop:
-  - "</tool_call>"
-  - "</FINAL_ANSWER>"
-  - "</execute>"
-  - "<|im_end|>"
+# Output budget: covers thinking (<=4096) + tool-call payload while keeping
+# prompt + max_output_tokens (24,576 + 8,192) within vLLM max_model_len=32768.
+max_output_tokens: 8192
+
+# Thinking mode for vLLM /v1 (thinking_level omitted per HARNESS_README.md line 149)
+# thinking_budget: 4096 gives full reasoning depth on multi-file/complex tasks.
+# include_thoughts: true retains prior-turn reasoning across multi-turn debugging.
+thinking_config:
+  thinking_budget: 4096
+  include_thoughts: true
