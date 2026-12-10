@@ -6,7 +6,7 @@ Post-competition archive, empirical findings, and reusable agent blueprint from 
 
 ## Start Here (Key Documents)
 
-- **[Interactive Slide Deck (HTML)](docs/gemma4_agent_case_study.html)** — Zero-dependency, 16-slide Swiss Editorial presentation (Light/Dark toggle, inline term tooltips, searchable Glossary drawer, interactive file/prompt explorers, `G` slide grid, and `E` inline editing).
+- **[Interactive Slide Deck — Swiss Editorial (HTML)](docs/gemma4_agent_case_study.html)** | **[Handwritten Field-Notebook Edition (HTML)](docs/gemma4_agent_case_study_handwritten.html)** — Zero-dependency, 16-slide browser presentations (Light/Dark toggle, inline term tooltips, searchable Glossary drawer, interactive file/prompt explorers, `G` slide grid, and `E` inline editing).
 - **[Dual-Split Knowledge Digest](docs/knowledge_digest.md)** — Distilled playbook of what scored high on **BOTH Public & Private LB** in a single submission, what consistently failed, and the Golden Reusable Blueprint.
 - **[Visual Config & Prompt Anatomy](docs/config_anatomy_visual.md)** — Visual Mermaid diagrams and line-by-line dissection of every config file (`agent.yaml`, `sampling.yaml`, `eval_config.yaml`, and all 5 zones of `prompts/system.md`) mapped to competition results.
 - **[30-Submission Post-Competition Findings](docs/post_competition_findings.md)** — Complete empirical audit, category leaderboard, forensic root causes (ADK skills alphabetical cutoff, off-policy LoRA repetition collapse, Public-vs-Private shakeup), and full 30-row chronological log.
@@ -35,6 +35,7 @@ gemma-4-developer-agent/
 ├── README.md                                        # This archive & findings index
 ├── docs/
 │   ├── gemma4_agent_case_study.html                 # 16-slide interactive HTML presentation (Swiss Editorial + Glossary)
+│   ├── gemma4_agent_case_study_handwritten.html     # 16-slide interactive HTML presentation (Handwritten Field Notebook)
 │   ├── knowledge_digest.md                          # Dual-split digest & golden reusable blueprint
 │   ├── config_anatomy_visual.md                     # Visual config, prompt & runtime architecture diagrams
 │   └── post_competition_findings.md                 # Full 30-submission audit & forensic root causes

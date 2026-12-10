@@ -29,10 +29,12 @@
             --border-strong: #CEC9BC;
 
             --accent: #2563EB;
+            --on-accent: #FFFFFF;
             --accent-soft: #EFF4FF;
             --accent-border: #BFDBFE;
 
-            --good: #059669;
+            --good: #047857;
+            --on-good: #FFFFFF;
             --good-soft: #ECFDF5;
             --good-border: #A7F3D0;
 
@@ -72,10 +74,12 @@
             --border-strong: #394050;
 
             --accent: #60A5FA;
+            --on-accent: #0B1220;
             --accent-soft: rgba(96, 165, 250, 0.13);
             --accent-border: rgba(96, 165, 250, 0.35);
 
             --good: #34D399;
+            --on-good: #042218;
             --good-soft: rgba(52, 211, 153, 0.13);
             --good-border: rgba(52, 211, 153, 0.35);
 
@@ -415,7 +419,7 @@
         .ux-btn.active {
             background: var(--accent);
             border-color: var(--accent);
-            color: #ffffff;
+            color: var(--on-accent);
         }
 
         .edit-only { display: none; }
@@ -1004,7 +1008,7 @@
         .primary-cta {
             border: none;
             background: var(--accent);
-            color: #ffffff;
+            color: var(--on-accent);
             font-family: var(--font-body);
             font-weight: 700;
             font-size: clamp(0.76rem, 1vw, 0.9rem);
@@ -1855,10 +1859,10 @@
 
                 <!-- Byte Share Bar -->
                 <div class="seg-bar reveal d3">
-                    <div class="seg" style="width: 85.5%; background: var(--accent); color: #ffffff;">prompts/system.md · 6,753 B (85.5%)</div>
+                    <div class="seg" style="width: 85.5%; background: var(--accent); color: var(--on-accent);">prompts/system.md · 6,753 B (85.5%)</div>
                     <div class="seg" style="width: 7.3%; background: #0EA5E9; color: #ffffff;">7.3%</div>
                     <div class="seg" style="width: 6.0%; background: #64748B; color: #ffffff;">6%</div>
-                    <div class="seg" style="width: 1.2%; background: var(--good); color: #ffffff;"></div>
+                    <div class="seg" style="width: 1.2%; background: var(--good); color: var(--on-good);"></div>
                 </div>
             </div>
         </div>
@@ -1940,8 +1944,8 @@
                         <div class="seg" style="width: 13.3%; background: #475569; color: #ffffff;">Turn-1 (4.4k)</div>
                         <div class="seg" style="width: 30.5%; background: #CBD5E1; color: #1E293B; border-right: 2px dashed var(--warn);">History → Compacts @ 14,336</div>
                         <div class="seg" style="width: 31.2%; background: #E2E8F0; color: #334155;">Prompt Headroom (≤ 24,576)</div>
-                        <div class="seg" style="width: 12.5%; background: var(--accent); color: #ffffff;">Think 4k</div>
-                        <div class="seg" style="width: 12.5%; background: var(--good); color: #ffffff;">Edit 4k</div>
+                        <div class="seg" style="width: 12.5%; background: var(--accent); color: var(--on-accent);">Think 4k</div>
+                        <div class="seg" style="width: 12.5%; background: var(--good); color: var(--on-good);">Edit 4k</div>
                     </div>
                     <div class="chip-row">
                         <span class="chip accent">temperature: 0.1</span>
@@ -2068,8 +2072,8 @@
                     <div class="seg clickable" data-zone="0" style="width: 9.4%; background: #0EA5E9; color: #ffffff;">Z1 · 9.4%</div>
                     <div class="seg clickable" data-zone="1" style="width: 5.7%; background: #7C3AED; color: #ffffff;">Z2</div>
                     <div class="seg clickable" data-zone="2" style="width: 25.4%; background: #D97706; color: #ffffff;">Z3: 9 Tool Sigs · 25.4%</div>
-                    <div class="seg clickable" data-zone="3" style="width: 55.1%; background: var(--accent); color: #ffffff;">Z4: The 5-Step Trajectory · 3,723 B (55.1%)</div>
-                    <div class="seg clickable" data-zone="4" style="width: 4.4%; background: var(--good); color: #ffffff;">Z5</div>
+                    <div class="seg clickable" data-zone="3" style="width: 55.1%; background: var(--accent); color: var(--on-accent);">Z4: The 5-Step Trajectory · 3,723 B (55.1%)</div>
+                    <div class="seg clickable" data-zone="4" style="width: 4.4%; background: var(--good); color: var(--on-good);">Z5</div>
                 </div>
 
                 <!-- Interactive 5 Zone Selector Tabs -->
