@@ -1621,7 +1621,7 @@
                     <div class="box accent">
                         <div class="box-tag">1 · Model Hardware</div>
                         <h3 data-editable>4× NVIDIA L4 GPUs</h3>
-                        <p data-editable>96 GB VRAM served via <span class="term" data-term="vllm">vLLM</span> (<code>TP=4</code>) with a hard <span class="term" data-term="context">32,768-token context window</span>.</p>
+                        <p data-editable>96 GB VRAM served via <span class="term" data-term="vllm">vLLM</span> (<span class="term" data-term="tp">TP=4</span>, split across 4 GPUs) with a hard <span class="term" data-term="context">32,768-token context window</span>.</p>
                     </div>
                     <div class="box">
                         <div class="box-tag">2 · Submission Rule</div>
@@ -1663,7 +1663,7 @@
                 </div>
                 <h2 class="slide-title" data-editable>Why chasing single-run Public LB misled us</h2>
                 <p class="takeaway" data-editable>
-                    Hover any dot on the chart to inspect that submission. Public LB had only weak correlation (<code>r = +0.214</code>) with hidden Private repos — causing a <span class="term" data-term="lb">shakeup</span> when complex agents dropped.
+                    Hover any dot on the chart to inspect that submission. Public LB had only a weak <span class="term" data-term="correlation">correlation (r = +0.214</span>; 0 = random, 1 = lockstep) with hidden Private repos — causing a <span class="term" data-term="lb">shakeup</span> when complex agents dropped.
                 </p>
             </div>
             <div class="slide-body">
@@ -1825,7 +1825,7 @@
                 </div>
                 <h2 class="slide-title" data-editable>Only two submissions scored ≥ 0.15 on both splits</h2>
                 <p class="takeaway" data-editable>
-                    Every single one of our <strong>4 runs reaching ≥ 0.17 Private</strong> (<code>#13</code>, <code>#22</code>, <code>#09</code>, <code>#19</code>) shared the exact same minimalist single-agent core.
+                    Ranked by <span class="term" data-term="hmean">Floor</span> (worst of the two splits) and <span class="term" data-term="hmean">H-Mean</span> (balanced average penalizing one-sided spikes). All <strong>4 runs ≥ 0.17 Private</strong> shared one minimalist core.
                 </p>
             </div>
             <div class="slide-body">
@@ -1837,8 +1837,8 @@
                                 <th>Submission</th>
                                 <th class="num">Public</th>
                                 <th class="num">Private</th>
-                                <th class="num">Floor</th>
-                                <th class="num">H-Mean</th>
+                                <th class="num"><span class="term" data-term="hmean">Floor</span></th>
+                                <th class="num"><span class="term" data-term="hmean">H-Mean</span></th>
                                 <th>Why It Held Up on Both Splits</th>
                             </tr>
                         </thead>
@@ -1903,7 +1903,7 @@
                 <div class="cols-2 reveal d3">
                     <div class="box good">
                         <div class="box-tag">SHARED DNA OF ALL 4 RUNS ≥ 0.17 PRIVATE</div>
-                        <p data-editable>Single root <code>swe_agent</code> · all <strong>9 native tools</strong> · <strong>0</strong> skills/sub-agents/LoRA · <code>28c/8m/40t</code> · <code>include_thoughts: true</code> · <code>max_out ≥ 8192</code>.</p>
+                        <p data-editable>Single root <code>swe_agent</code> · all <strong>9 native tools</strong> · <strong>0</strong> skills/sub-agents/LoRA · <span class="term" data-term="budget">28c/8m/40t</span> · <code>include_thoughts: true</code> · <code>max_out ≥ 8192</code>.</p>
                     </div>
                     <div class="box">
                         <div class="box-tag">PUBLIC SPIKES THAT SHOOK DOWN</div>
@@ -1926,7 +1926,7 @@
                 </div>
                 <h2 class="slide-title" data-editable>Simplicity beat every complex add-on</h2>
                 <p class="takeaway" data-editable>
-                    Combined mean <code>(Public + Private) / 2</code> across architecture families. Every extra layer — skills, LoRA, extra turns, hotspot maps, multi-agent — dragged down generalization.
+                    Simple average <code>(Public + Private) / 2</code> per category (<code>n</code> = number of runs; hover <span class="term" data-term="budget">28c/8m/40t &amp; tb</span>). Every extra layer dragged down generalization.
                 </p>
             </div>
             <div class="slide-body">
@@ -2378,7 +2378,7 @@
                     <div class="box bad">
                         <div class="box-tag">2 CAUGHT BUGS STILL INSIDE #13 (FIX NEXT TIME)</div>
                         <ul class="clean-list bad-list">
-                            <li data-editable><strong>Delete <code>/tmp/repro.py</code> (L63 &amp; L74):</strong> Triggered <strong>10</strong> <code>write_file</code> path-traversal crashes on <code>fresh_12</code>; removing it cut <code>wf_err 10→0</code> (hardened prompt cut avg time <code>33–44s/task</code>).</li>
+                            <li data-editable><strong>Delete <code>/tmp/repro.py</code> (L63 &amp; L74):</strong> Triggered <strong>10</strong> <code>write_file</code> path-traversal crashes on <code>fresh_12</code>; removing it cut <span class="term" data-term="tp">write_file errors (wf_err)</span> <code>10→0</code> (hardened prompt cut avg time <code>33–44s/task</code>).</li>
                             <li data-editable><strong>Strip <code>docs_src/</code> &amp; <code>OpenAPI</code> (L42 &amp; L58):</strong> Remove incidental FastAPI mentions for strict 100% repo neutrality.</li>
                         </ul>
                     </div>
@@ -2421,7 +2421,7 @@
                             <span class="chip bad">0.12 Pub · 0.10 Priv</span>
                             <p data-editable><code>Nemotron</code> <span class="term" data-term="lora">SFT</span> trained in <code>bf16</code> and bolted onto W4A16 caused <strong>10 infinite thought loops</strong> (<code>25.8m</code> burned) at <code>T=0.2</code>. Scaling LoRA down improved scores monotonically:</p>
                         </div>
-                        <div class="mono c-bad" style="font-size: 0.72rem; font-weight: 600; border-top: 1px solid var(--bad-border); padding-top: 0.5rem;">1.0×: 1/12 &lt; 0.5×: 2/12 &lt; 0.0× Base: 3/12 (5/12 Docker)</div>
+                        <div class="mono c-bad" style="font-size: 0.72rem; font-weight: 600; border-top: 1px solid var(--bad-border); padding-top: 0.5rem;">LoRA strength: Full 1/12 &lt; Half 2/12 &lt; Off (Base) 3/12 (5/12 Docker)</div>
                     </div>
 
                     <div class="box bad" style="justify-content: space-between;">
@@ -2489,7 +2489,7 @@
                         </div>
                         <div class="box good reveal d4">
                             <div class="box-tag">RULE 4 · PORTFOLIO-HEDGE FINAL 2 PICKS</div>
-                            <p data-editable>When Public–Private correlation is noisy (<code>r ≈ 0.21</code>), pair <strong>1 peak-Public pick</strong> with <strong>1 cleanest, lowest-temperature (<code>T=0.1</code>) single-agent pick</strong>.</p>
+                            <p data-editable>When Public–Private <span class="term" data-term="correlation">correlation (r ≈ 0.21)</span> is noisy, pair <strong>1 peak-Public pick</strong> with <strong>1 cleanest, lowest-temperature (<code>T=0.1</code>) single-agent pick</strong>.</p>
                         </div>
                     </div>
                 </div>
@@ -2589,7 +2589,7 @@
                     <div class="box accent">
                         <div class="box-tag">11 · GENERALIZATION GAP</div>
                         <h3 data-editable>Public vs Private LB &amp; Shakeup</h3>
-                        <p data-editable><strong>Public LB</strong> grades visible repos during the contest; <strong>Private LB</strong> grades hidden repos afterward. Chasing noisy Public spikes (<code>r = +0.21</code>) causes ranking drops.</p>
+                        <p data-editable><strong>Public LB</strong> grades visible repos during the contest; <strong>Private LB</strong> grades hidden repos afterward. Chasing noisy Public spikes (<span class="term" data-term="correlation">correlation r = +0.21</span>) causes ranking drops.</p>
                     </div>
                     <div class="box">
                         <div class="box-tag">12 · AUTOMATED JUDGE</div>
@@ -2653,6 +2653,22 @@
             harness: {
                 title: 'Deterministic Harness, Patch & Docker',
                 body: 'swegemma runs the agent in an offline 2-vCPU Docker container, extracts git diff, strips any test-file edits, and runs hidden pytest checks in a clean container.'
+            },
+            correlation: {
+                title: 'Pearson r (Correlation: -1 to +1)',
+                body: 'Measures how closely Public and Private scores move together: +1.0 means perfect lockstep, 0 means no linear relationship. Our r = +0.214 shows Public LB barely predicted Private LB.'
+            },
+            hmean: {
+                title: 'Floor & H-Mean (Harmonic Mean)',
+                body: 'Floor = the lower of Public and Private (your worst-case split). H-Mean = a balanced average (2×P×R / (P+R)) that rewards scoring high on BOTH splits and penalizes one-sided spikes.'
+            },
+            budget: {
+                title: 'Config Shorthand (28c/8m/40t · tb)',
+                body: '28c/8m/40t = 28 tool calls, 8 minutes, 40 turns max per task. 8192/4096 (or tb=4096) = 8,192 max output tokens with a 4,096-token thinking budget per turn.'
+            },
+            tp: {
+                title: 'TP=4 & wf_err (Runtime Shorthand)',
+                body: 'TP=4 = Tensor Parallelism across 4 GPUs (splits one large model across 4 GPUs for speed). wf_err = write_file errors (crashes when trying to write outside /workspace).'
             }
         };
 

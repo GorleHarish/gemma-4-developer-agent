@@ -1,6 +1,6 @@
 # Gemma 4 SWE Agent — Dual-Split Knowledge Digest (Public + Private LB)
 
-A distilled, evidence-backed engineering digest built from all **30 Kaggle submissions (`29` scored)** — ranked strictly by **dual-split performance** (high score on **BOTH** Public and Private LB in a **single** submission, measured by `min(Public, Private)` and Harmonic Mean).
+A distilled, evidence-backed engineering digest built from all **30 Kaggle submissions (`29` scored)** — ranked strictly by **dual-split performance** (high score on **BOTH** Public and Private LB in a **single** submission, measured by **Floor** `min(Public, Private)` = your weaker split, and **Harmonic Mean** `2×P×R / (P+R)` = balanced average that penalizes one-sided spikes; shorthand like `28c/8m/40t` means `28` tool calls / `8` min / `40` turns, `tb` = `thinking_budget`, `r` = Pearson correlation from `-1` to `+1`).
 
 > **Source Data:** [kaggle_submissions_complete.csv](../outputs/kaggle_submissions_complete.csv) | **Full Report:** [post_competition_findings.md](post_competition_findings.md) | **#1 Dual-Split Config (`#13`):** [submission/](../submission/) ([archived zip](../archive/sub13_0.17pub_0.20priv_best_dual.zip))
 
